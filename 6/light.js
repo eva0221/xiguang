@@ -1,0 +1,426 @@
+'use strict'
+// Same convex solids for photons and sight rays. Sunlight travels down world Y.
+const inradius=Math.SQRT1_2*(1-margin)
+const twinDepth=9.4
+const optics=`
+precision highp float;
+precision highp int;
+uniform vec4 frame[48];
+const vec3 ground=vec3(0,1,0);
+uniform vec4 lens[48];
+uniform float focalDepth;
+uniform float height;
+const vec3 sun=vec3(0,-1,0),S=vec3(1,0,0),T=vec3(0,0,1);
+const float span=11.;
+uniform int held;
+const float R=${inradius}, H=${halfThickness};
+const float eta=1.516;
+const vec3 edges[3]=vec3[3](vec3(-1,0,0),vec3(.5,.8660254,0),vec3(.5,-.8660254,0));
+const vec3 dye[4]=vec3[4](vec3(1.61,4.72,.43),vec3(7.65,.03,1.56),vec3(.06,6.85,3.32),vec3(.08,1.09,4.76));
+mat3 basis(int i){
+ vec3 u=frame[i*3+2].xyz,n=frame[i*3+1].xyz;
+ return mat3(u,cross(n,u),n);
+}
+float floorT(vec3 p,vec3 d){
+ return d.y<-.0001?(-height-p.y)/d.y:100.;
+}
+vec2 uvLight(vec3 p){return vec2(dot(p,S),dot(p,T))/span+.5;}
+float noise(vec2 v){
+ vec3 p=fract(v.xyx*vec3(.1031,.1030,.0973));
+ p+=dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z);
+}
+// Intersect 2 large faces, 3 sides and six chamfer planes by interval clipping.
+void clipFace(vec3 p,vec3 d,vec3 n,float h,inout float lo,inout float hi,inout vec3 a,inout vec3 b){
+ float den=dot(n,d),v=h-dot(p,n);
+ if(abs(den)<.000001){if(v<0.)hi=-1.;return;}
+ float t=v/den;
+ if(den<0.){if(t>lo){lo=t;a=n;}}
+ else if(t<hi){hi=t;b=n;}
+}
+bool slab(vec3 p,vec3 d,bool inside,out float t,out vec3 normal,int id){
+ float lo=-1e4,hi=1e4;vec3 a=vec3(0),b=a;
+
+ clipFace(p,d,vec3(0,0,-1),H,lo,hi,a,b);
+ for(int k=0;k<3;k++)clipFace(p,d,edges[k],R,lo,hi,a,b);
+ if(lo>hi||hi<.00005)return false;
+ for(int k=0;k<3;k++){
+
+  clipFace(p,d,edges[k]-vec3(0,0,4.6),R+4.6*H-.081,lo,hi,a,b);
+ }
+ if(lo>=hi)return false;
+ // The exit side of each of the six curved corner panes is the union of the original
+ // flat support and a convex cap. Intersect both and merge their intervals.
+ float L=lo,U=hi;vec3 A=a,B=b;
+ clipFace(p,d,vec3(0,0,1),H,lo,hi,a,b);
+ for(int k=0;k<3;k++)
+  clipFace(p,d,edges[k]+vec3(0,0,4.6),R+4.6*H-.081,lo,hi,a,b);
+ if(id<8&&id%4!=0&&focalDepth>0.){
+  // Equal optical path: |worldPoint - focus| = y + distance + beta * (sag - p.z).
+  // Coordinates are fixed at machining time, never updated from the lamp.
+  mat3 axes=transpose(mat3(lens[3*id].xyz,lens[3*id+1].xyz,lens[3*id+2].xyz));
+  vec3 q=axes*p+vec3(lens[3*id].w,lens[3*id+1].w,lens[3*id+2].w);
+  // Each half has its own off-axis focus in the unturned assembly.
+  q.x-=id<4?.91:-.91;
+  vec3 v=axes*d;
+  float beta=sqrt(eta*eta-2./3.)-inversesqrt(3.);
+  float top=H+.245;
+  clipFace(p,d,vec3(0,0,1),top,L,U,A,B);
+  float F=${twinDepth}+q.y, f=beta*(top-p.z), g=-beta*d.z;
+  float ca=dot(v.xz,v.xz)-g*(2.*v.y+g);
+  float cb=2.*(dot(q.xz,v.xz)-f*v.y-g*(F+f));
+  float cc=dot(q.xz,q.xz)-f*(2.*F+f);
+  float D=cb*cb-4.*ca*cc;
+  if(D>=0.){
+   float root=-.5*(cb+(cb<0.?-1.:1.)*sqrt(D));
+   float u=root/(abs(ca)<1e-10?1e-10:ca),w=cc/(abs(root)<1e-10?1e-10:root);
+   float t0=min(u,w),t1=max(u,w);
+   if(ca<0.){
+    if(g<0.){t1=t0;t0=-1e5;}
+    else{t0=t1;t1=1e5;}
+   }
+   if(t0>L){
+    L=t0;vec3 hit=q+L*v;
+    A=normalize(vec3(hit.x,-(f+g*L),hit.z)*axes+vec3(0,0,beta*(F+v.y*L+f+g*L)));
+   }
+   if(t1<U){
+    U=t1;vec3 hit=q+U*v;
+    B=normalize(vec3(hit.x,-(f+g*U),hit.z)*axes+vec3(0,0,beta*(F+v.y*U+f+g*U)));
+   }
+   if(L<U&&U>.00005){
+    if(lo>=hi||hi<=.00005||U<lo){lo=L;hi=U;a=A;b=B;}
+    else if(L<=hi){
+     if(L<lo){lo=L;a=A;}
+     if(U>hi){hi=U;b=B;}
+    }
+   }
+  }
+ }
+ t=inside?hi:lo;normal=normalize(inside?-b:a);
+ return lo<hi&&t>.00005;
+}
+int first(vec3 p,vec3 d,inout float dist,out vec3 n){
+ int id=-1;
+ for(int i=0;i<16;i++){
+  vec3 q=p-frame[3*i].xyz;
+  float b=dot(q,d);
+  if(b>1.43||dot(q,q)-b*b>4.*R*R+.08)continue;
+  mat3 m=basis(i);
+  float t;vec3 f;
+  if(slab(q*m,d*m,false,t,f,i)&&t<dist){id=i;dist=t;n=m*f;}
+ }
+ return id;
+}
+float fresnel(vec3 d,vec3 n){
+ float x=1.-clamp(-dot(d,n),0.,1.);
+ return .042+.958*x*x*x*x*x;
+}
+// Curved broad faces carry the same dye as the flat faces. Bevels remain clear.
+bool tinted(float nz){
+ return abs(nz)>.94 && abs(abs(nz)-4.6/sqrt(1.+4.6*4.6))>.00001;
+}
+// Follow internal reflection until the ray exits, or discard trapped energy.
+bool traverse(int id,inout vec3 p,inout vec3 d,vec3 n,inout vec3 energy){
+ mat3 m=basis(id);
+ vec3 c=frame[3*id].xyz;
+ d=refract(d,n,1./eta);
+ if(tinted(dot(n,m[2])))energy*=exp(-dye[id/4]*.072/abs(dot(d,n)));
+ for(int j=0;j<12;j++){
+  float t;vec3 g;
+  if(!slab((p-c)*m,d*m,true,t,g,id))return false;
+  // Lightly tinted substrate. The main dye is on the two broad faces.
+  energy*=exp(-dye[id/4]*t*.035);
+  p+=t*d;
+  vec3 normal=m*g;
+  vec3 outDir=refract(d,normal,eta);
+  if(dot(outDir,outDir)>.5){
+   if(tinted(g.z))energy*=exp(-dye[id/4]*.072/abs(dot(d,normal)));
+   energy*=1.-fresnel(-outDir,-normal);
+   d=normalize(outDir);p+=.0002*d;return true;
+  }
+  d=reflect(d,normal);
+ }
+ return false;
+}
+`
+const photon=optics+`
+uniform float grid,seed;
+uniform int off;
+out vec4 power,parts;
+
+void main(){
+ gl_PointSize=4.;
+ gl_Position=vec4(2,2,0,1);
+ int ray=gl_VertexID;
+ vec2 cell=vec2(ray%int(grid),(ray/int(grid))%int(grid));
+ vec2 jitter=fract(.5+seed*vec2(.055627,.041785));
+ vec2 plane=((cell+jitter)/grid-.5)*span;
+ vec3 p=plane.x*S+plane.y*T;
+ float angle=6.2831853*noise(cell+seed+123.);
+ bool fill=ray>=int(grid*grid);
+ vec3 d=normalize(sun+(fill?.028:.007)*sqrt(noise(cell+seed+47.))*(S*cos(angle)+T*sin(angle)));
+ // Anchor samples on the receiver so the unobstructed beam is uniform.
+ p.y=-height;
+ p-=d*max(1.,dot(p,d)+5.);
+ // Lamp plane at y=4, upstream of every glass surface.
+ vec2 lamp=(p+d*((4.-p.y)/d.y)).xz;
+ vec2 side=vec2(abs(lamp.x),lamp.y);
+ vec3 radii=vec3(length(side-vec2(1.5,-.31)),length(side-vec2(.365,1.44)),length(side-vec2(.365,-1.44)));
+ vec3 beam=vec3(lamp.x<0.?11.:5.,lamp.x<0.?5.:9.,8.)*exp(-radii*radii/vec3(.033,.023,.023));
+ if(off>0)beam[off-1]=0.;
+ vec3 E=fill?vec3(.038+.962*smoothstep(1.85,3.25,length(lamp))):beam;
+ if(max(E.x,max(E.y,E.z))<.0001)return;
+ int owner=-1;
+ for(int j=0;j<6;j++){
+  float t=floorT(p,d);
+  vec3 n;int id=first(p,d,t,n);
+  if(id<0){
+   if(t>=100.||t<0.)return;
+   gl_Position=vec4(uvLight(p+t*d)*2.-1.,0,1);
+   // Measure the three lamps independently of fill and of the grip preview.
+   float flux=fill?0.:dot(E,vec3(.2126,.7152,.0722));
+   parts=vec4(0.);
+   if(!fill)parts.rgb=E;
+   // Temporary optical isolation. Identify beams by their final transmitting corner.
+   if(held>=0)E*=j==0?.49:(owner==held?1.:.045);
+   power=vec4(E,j==0?0.:flux);
+   return;
+  }
+  p+=d*t;
+  if(noise(cell+seed+float(j)*8.3+79.)<fresnel(d,n)){
+   d=reflect(d,n);p+=.0002*d;
+  }else{
+   if(!traverse(id,p,d,n,E))return;
+   int tip=int(frame[id*3].w);
+   if(tip>=0)owner=tip;
+  }
+ }
+}`
+const deposit=`precision highp float;
+in vec4 power,parts;
+layout(location=1) out vec4 record;
+
+layout(location=0) out vec4 pixel;
+
+void main(){
+ vec2 r=gl_PointCoord-.5;
+ float w=max(0.,1.-4.*dot(r,r));
+ float weight=w*w*(3./12.5663706);
+ pixel=power*weight;record=parts*weight;
+
+}`
+const screen=`void main(){
+ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);
+}`
+const observe=optics+`
+uniform vec3 viewport,glassView;
+uniform mat3 eye,paperEye;
+uniform sampler2D photons;
+uniform float samples,flash;
+uniform bool isolate;
+out vec4 pixel;
+// Screen diffusion: redistribute the measured flux over two larger footprints.
+vec3 diffuse(vec2 uv,float level){
+ vec2 d=vec2(.55*exp2(level)/float(textureSize(photons,0).x),0);
+ return .25*(textureLod(photons,uv+d,level).rgb+textureLod(photons,uv-d,level).rgb+
+             textureLod(photons,uv+d.yx,level).rgb+textureLod(photons,uv-d.yx,level).rgb);
+}
+vec3 paper(vec3 p){
+ vec2 uv=uvLight(p);
+ vec2 edge=abs(uv-.5);
+ float reliable=1.-smoothstep(.445,.493,max(edge.x,edge.y));
+ vec2 l=vec2(.93/float(textureSize(photons,0).x),0);
+ vec3 flux=textureLod(photons,uv,0.).rgb*4.;
+ flux+=(textureLod(photons,uv+l,0.).rgb+textureLod(photons,uv-l,0.).rgb+
+   textureLod(photons,uv+l.yx,0.).rgb+textureLod(photons,uv-l.yx,0.).rgb)*2.;
+ flux+=textureLod(photons,uv+l.xx,0.).rgb+textureLod(photons,uv-l.xx,0.).rgb+
+  textureLod(photons,uv+l-l.yx,0.).rgb+textureLod(photons,uv-l+l.yx,0.).rgb;
+ float lod=log2(float(textureSize(photons,0).x)/40.);
+ vec3 spread=.81*flux/16.+.11*diffuse(uv,lod-.75)+.08*diffuse(uv,lod+1.);
+ vec3 direct=mix(vec3(isolate?.49:1.),spread/samples,reliable);
+ float r=dot(p.xz,p.xz);
+ vec3 sky=vec3(.215,.255,.28);
+ vec3 light=vec3(1.025,.975,.88)*exp(-r*.0038);
+ float fiber=noise(floor(p.xz*147.));
+ if(isolate)sky*=.82;
+ vec3 base=(sky+direct*light)*(.94+.12*fiber);
+ if(flash>0.&&reliable>0.){
+  // Bloom from the measured glass-only flux, with a warm completion tint.
+  float glow=0.;
+  for(int k=0;k<12;k++){
+   float a=2.39996*float(k);
+   glow+=textureLod(photons,uv+vec2(cos(a),sin(a))*.013*sqrt(float(k)),lod+.5).a;
+  }
+  glow/=12.*samples;
+  base+=reliable*flash*glow*vec3(1.5,.72,.095);
+ }
+ return base;
+}
+// Specular environment: bright strip windows in the studio dome.
+vec3 outside(vec3 p,vec3 d){
+ float t=floorT(p,d);if(t<100.)return paper(p+t*d);
+ float b=dot(p,d);
+ vec3 w=p+d*(sqrt(b*b+81.-dot(p,p))-b);
+ float x=dot(w,vec3(.79,-.47,.39)), y=dot(w,ground);
+ float arch=1.-smoothstep(4.5,4.8,abs(y-4.8));
+ float pane=abs(mod(x+1.6,3.2)-1.6);
+ float strip=1.-smoothstep(.56,.68,pane);
+ float rim=1.-smoothstep(.015,.29,abs(pane-.95));
+ float spot=pow(max(dot(d,-sun),0.),400.);
+ return vec3(.23,.30,.34)+arch*(strip*5.6+rim*9.)*vec3(1.,.99,.94)+spot*85.;
+}
+
+vec3 background(vec2 xy){
+ vec3 p=paperEye*vec3(xy,10.)+vec3(0.,focalDepth-height,0.);
+ return paper(p-floorT(p,-paperEye[2])*paperEye[2]);
+}
+vec3 observeRay(vec2 xy,vec2 bg){
+ vec3 p=eye*vec3(xy,3.3);
+ vec3 d=-eye[2],E=vec3(1),sum=vec3(0);
+ for(int j=0;j<6;j++){
+  float t=floorT(p,d);
+  vec3 n;int id=first(p,d,t,n);
+  if(j==0&&id<0)return background(bg);
+  if(id<0)return sum+E*outside(p,d);
+  if(held>=0&&int(frame[id*3].w)==held)E*=.48;
+  p+=d*t;
+  float f=fresnel(d,n);
+  sum+=E*f*outside(p,reflect(d,n));
+  E*=1.-f;
+  if(!traverse(id,p,d,n,E))break;
+ }
+ return sum;
+}
+void main(){
+ vec2 xy=(gl_FragCoord.xy-glassView.xy)/glassView.z;
+ vec2 bg=(gl_FragCoord.xy-viewport.xy)/viewport.z;
+ vec3 c=vec3(0);
+ if(dot(xy,xy)<10.1){
+  // Fixed rotated grid, stable both during and after a gesture.
+  vec2 d=vec2(.25,.50);
+  for(int i=0;i<4;i++){
+   c+=.25*observeRay(xy+d/glassView.z,bg+d/viewport.z);
+   d=vec2(-d.y,d.x);
+  }
+ }else c=background(bg);
+ // Photographic shoulder, followed by a display transfer.
+ c=1.-exp(-c*1.65);
+ pixel=vec4(pow(c,vec3(.5)),1.);
+}`
+const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true})
+if(!gl||!gl.getExtension('EXT_color_buffer_float')){
+ document.body.textContent='请在支持 WebGL 2 浮点渲染的浏览器打开。'
+ throw Error('Floating point WebGL2 required')
+}
+function program(v,f){
+ const obj=gl.createProgram()
+ for(const [kind,src] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+  const shader=gl.createShader(kind)
+  gl.shaderSource(shader,'#version 300 es\n'+src)
+  gl.compileShader(shader)
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
+  gl.attachShader(obj,shader)
+ }
+ gl.linkProgram(obj)
+ if(!gl.getProgramParameter(obj,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(obj))
+ return obj
+}
+const scatter=program(photon,deposit),display=program(screen,observe)
+let distance=4.2
+const focalDepth=13.15
+const fullPrecision=!!(gl.getExtension('EXT_float_blend')&&gl.getExtension('OES_texture_float_linear'))
+const buffer=gl.createFramebuffer(),map=gl.createTexture()
+gl.bindTexture(gl.TEXTURE_2D,map)
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
+gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,map,0)
+const channels=gl.createTexture()
+gl.bindTexture(gl.TEXTURE_2D,channels)
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,channels,0)
+gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1])
+gl.bindTexture(gl.TEXTURE_2D,map)
+const reading=new Float32Array(640*640*4)
+function whiteSpots(){
+ const data=reading
+ gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
+ gl.readBuffer(gl.COLOR_ATTACHMENT1)
+ gl.readPixels(0,0,resolution,resolution,gl.RGBA,gl.FLOAT,data)
+ gl.readBuffer(gl.COLOR_ATTACHMENT0)
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ // Search the whole map. A single bright spot may straddle the centre line.
+ const spots=[]
+ for(let pass=0;pass<2;pass++){
+  let peak=0,index=-1
+  for(let i=0;i<resolution*resolution;i++){
+   const k=i*4
+   const v=Math.min(data[k],data[k+1],data[k+2])/samples
+   if(v<=peak)continue
+   if(pass&&Math.hypot(i%resolution-spots[0].x,Math.floor(i/resolution)-spots[0].y)<resolution*.055)continue
+   peak=v;index=i
+  }
+  if(peak<1)break
+  const x=index%resolution,y=Math.floor(index/resolution)
+  let flux=0
+  for(let row=Math.max(0,y-8);row<=Math.min(resolution-1,y+8);row++)
+   for(let col=Math.max(0,x-8);col<=Math.min(resolution-1,x+8);col++){
+    const k=(row*resolution+col)*4
+    flux+=Math.min(data[k],data[k+1],data[k+2])/samples
+   }
+  if(flux<12)break
+  spots.push({x,y,flux})
+ }
+ return spots
+}
+const loc=(p,k)=>gl.getUniformLocation(p,k)
+let samples=0,resolution=0
+function use(p){
+ gl.useProgram(p)
+ gl.uniform4fv(loc(p,'lens'),lensFrame)
+ gl.uniform1f(loc(p,'focalDepth'),focalDepth)
+ gl.uniform1i(loc(p,'held'),drag?.i??(p===scatter?motion?.i:null)??-1)
+ gl.uniform4fv(loc(p,'frame'),frames)
+ gl.uniform1f(loc(p,'height'),distance)
+}
+function light(moving){
+ const size=moving?320:640
+ gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
+ if(resolution!==size){
+  for(const tex of [channels,map]){
+   gl.bindTexture(gl.TEXTURE_2D,tex)
+   gl.texImage2D(gl.TEXTURE_2D,0,fullPrecision?gl.RGBA32F:gl.RGBA16F,size,size,0,gl.RGBA,fullPrecision?gl.FLOAT:gl.HALF_FLOAT,null)
+  }
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Light map incomplete')
+  resolution=size;samples=0
+ }
+ gl.viewport(0,0,size,size)
+ if(!samples)gl.clear(gl.COLOR_BUFFER_BIT)
+ use(scatter)
+ gl.uniform1f(loc(scatter,'grid'),size)
+ gl.uniform1f(loc(scatter,'seed'),samples*13.57+.27)
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
+ gl.drawArrays(gl.POINTS,0,2*size*size)
+ gl.disable(gl.BLEND)
+ gl.generateMipmap(gl.TEXTURE_2D)
+ samples++
+}
+function draw(flash=0){
+ const ratio=Math.min(2,1920/innerWidth,Math.sqrt(3100000/(innerWidth*innerHeight)))
+ const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ gl.viewport(0,0,w,h)
+ use(display)
+ gl.uniform3f(loc(display,'viewport'),centerX*ratio,h-paperY()*ratio,scale*ratio)
+ gl.uniform3f(loc(display,'glassView'),centerX*ratio,h-glassY*ratio,glassScale*ratio)
+ const eye=new T.Matrix3().setFromMatrix4(camera.matrixWorld)
+ gl.uniformMatrix3fv(loc(display,'eye'),false,eye.elements)
+ gl.uniformMatrix3fv(loc(display,'paperEye'),false,eye.elements)
+ gl.uniform1f(loc(display,'samples'),samples)
+ gl.uniform1f(loc(display,'flash'),flash)
+ gl.uniform1i(loc(display,'isolate'),drag?.i!=null||!!motion)
+
+ gl.drawArrays(gl.TRIANGLES,0,3)
+}

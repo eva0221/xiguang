@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隙光 · 蝶影</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;color:#345454;background:#f3f4ef;font:14px "PingFang SC",sans-serif;user-select:none}
+canvas{width:100vw;height:100dvh;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas:focus:not(:focus-visible),button:focus:not(:focus-visible){outline:none}
+canvas:focus-visible,button:focus-visible{outline:2px solid #5c8680}
+canvas:active{cursor:grabbing}
+.depth{position:fixed;left:min(calc(50% + 34vh),calc(100% - 26px));top:min(70vh,calc(50% + 33vw));transform:translate(-50%,-50%);width:44px;height:min(33vh,48vw);touch-action:none;cursor:ns-resize;color:#456866;opacity:.72;transition:opacity .2s}
+.depth:hover,.depth:focus-visible,.depth.active{opacity:1}
+.depth:focus-visible{outline:1px solid #5c868080;border-radius:22px}
+.depth::before,.depth::after{content:"";position:absolute;left:18px;width:7px;height:7px;border:solid currentColor;border-width:1.5px 1.5px 0 0}
+.depth::before{top:5px;transform:rotate(-45deg)}
+.depth::after{bottom:5px;transform:rotate(135deg)}
+.depth i{position:absolute;inset:22px 0;pointer-events:none;background:linear-gradient(currentColor,currentColor) center/1px 100% no-repeat}
+.depth i::after{content:"";position:absolute;top:var(--position);left:50%;width:10px;height:10px;transform:translate(-50%,-50%) rotate(45deg);background:linear-gradient(135deg,#fff 48%,#a5c8bc 50%);border:1px solid currentColor;box-shadow:0 0 6px #fff}
+.depth.left{left:max(calc(50% - 34vh),26px)}
+#grip{position:fixed;pointer-events:none;transform-origin:center;height:0;color:#22493f;filter:drop-shadow(0 0 2px white)}
+#grip::before,#grip::after{content:"";position:absolute;width:7px;height:7px;top:-5px;border:solid currentColor;border-width:2px 2px 0 0}
+#grip::before{left:-5px;transform:rotate(-135deg)}
+#grip::after{right:-5px;transform:rotate(45deg)}
+#grip[data-turn="1"]::before,#grip[data-turn="-1"]::after{opacity:.18}
+header,nav,footer{position:fixed;display:flex;align-items:center}
+header{left:4vw;top:4vh;gap:18px;font:500 28px 'Songti SC',serif;letter-spacing:.24em;pointer-events:none}
+small{font:13px 'Songti SC',serif;letter-spacing:.28em}
+nav{right:3vw;top:4vh;gap:4px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;letter-spacing:.09em;padding:11px 14px;border-radius:30px}
+button:hover,button[aria-pressed=true]{background:#ffffff90}
+button:disabled{opacity:.34;cursor:default}
+footer{bottom:4vh;left:50%;transform:translateX(-50%);pointer-events:none;font-size:13px;letter-spacing:.14em;text-shadow:0 0 5px white;white-space:nowrap}
+footer.passed{bottom:3.6vh;color:#78521d;font:500 clamp(17px,2.4vh,23px) "Songti SC","STSong",serif;letter-spacing:.28em;text-shadow:0 0 12px #fff8d8}
+footer.passed span{padding-left:.28em}
+@media(prefers-reduced-motion:no-preference){
+ footer.passed span{animation:pass 1.7s ease-out}
+ @keyframes pass{0%{opacity:.15;letter-spacing:.48em}40%{color:#a5680d;text-shadow:0 0 9px #ffdf82,0 0 22px #ffefba}}
+}
+@media(max-width:620px){
+ header{top:18px;font-size:22px;gap:10px}
+ nav{top:12px;gap:0}
+ footer{flex-direction:column;gap:6px}
+ button,footer{font-size:12px;letter-spacing:.06em}
+ button{padding:11px 8px}
+}
+@media(max-width:400px){
+ header{font-size:18px;gap:6px;letter-spacing:.12em}
+ small{letter-spacing:.1em;font-size:11px}
+ button{padding-inline:6px}
+}
+dialog{background:none;border:0;color:inherit;text-align:center;overflow:visible;padding:0}
+dialog::backdrop{background:radial-gradient(ellipse,#f5f4f1,#e0e3e1)}
+dialog h1{font:500 clamp(19px,3vh,28px) 'Songti SC',serif;letter-spacing:.32em;margin:0}
+dialog canvas{width:min(92vw,78vh,580px);height:auto;cursor:pointer;mask-image:radial-gradient(ellipse closest-side,black 54%,transparent 100%)}
+dialog button{font:16px 'Songti SC',serif;letter-spacing:.25em;padding:12px 18px}
+#hint{max-width:90vw;line-height:1.8}
+#hint::backdrop{background:#f3f4eff0}
+#hint p{margin:20px auto;letter-spacing:.08em}
+#hint button{font-size:15px;padding:10px 14px;letter-spacing:.1em}
+#hint button[value=align]{color:#875e29}
+</style><link rel="stylesheet" href="../game.css">
+<canvas tabindex="0" aria-label="两侧滑轨可分别调节纸面两端。上下拖投影或用 Page Up、Page Down 调纸面距离。拖空白或用方向键转动玻璃。拖角块拧转，也可用 1 至 4 选角，Q 或 E 拧转，Z 撤销，H 重来。"></canvas>
+<div class="depth left" role="slider" tabindex="0" aria-label="左侧纸距" aria-orientation="vertical" aria-valuenow="0" title="上下拖动，调整左侧纸距"><i></i></div>
+<div class="depth" role="slider" tabindex="0" aria-label="右侧纸距" aria-orientation="vertical" aria-valuenow="0" title="上下拖动，调整右侧纸距"><i></i></div>
+<div id="grip" hidden aria-hidden="true"></div>
+<header>隙光<small>九　蝶影</small></header>
+<nav><button id="target">目标</button><button id="home" aria-haspopup="dialog">提示</button><button id="undo" disabled>撤销</button><button id="reset">重来</button><button id="shuffle">换局</button></nav>
+<dialog id="preview" aria-labelledby="goal">
+ <h1 id="goal">蝶影</h1>
+ <canvas role="img" aria-label="目标光影，四片弧光围成的蝶翼斜向展开，在中央交汇"></canvas>
+ <button id="begin">开始探索</button>
+</dialog>
+<footer><span role="status" aria-atomic="true"></span></footer>
+<dialog id="hint" aria-labelledby="hintTitle" aria-describedby="hintText">
+ <h1 id="hintTitle">扶正玻璃</h1>
+ <p id="hintText">让整块玻璃对准光源，保留拧角和纸距。<br>每局一次，撤销或重来不返还。</p>
+ <form method="dialog">
+  <button autofocus>继续探索</button>
+  <button value="align">使用一次</button>
+ </form>
+</dialog>
+<script src="../three.js"></script><script src="body.js"></script><script src="surface.js"></script><script src="light.js"></script><script src="../common.js"></script><script src="play.js"></script>
+</html>

@@ -1,0 +1,23 @@
+header a,footer a{pointer-events:auto;color:inherit;text-decoration:none}
+header a::after{content:'选关';font:11px 'PingFang SC',sans-serif;letter-spacing:.14em;margin-left:5px;vertical-align:middle}
+footer a{display:none;font:14px 'PingFang SC',sans-serif;letter-spacing:.1em;padding:10px;margin-left:12px}
+footer.passed a{display:inline}
+a:hover{color:#916324}
+#preview canvas{max-height:63vh;object-fit:contain}
+@media(max-width:700px){
+ body header{top:15px;left:3vw;transform:none;gap:8px;font-size:18px;letter-spacing:.1em}
+ header a::after{content:'‹';float:left;margin:4px 5px 0 0}
+ body nav{top:8px;right:2vw;width:auto;gap:0}
+ body nav button{font-size:12px;padding:11px 6px}
+ header small{font-size:12px;letter-spacing:.05em}
+ footer.passed{flex-direction:row;gap:0}
+ footer a{margin:0}
+}
+@media(max-width:440px){
+ body:has(#sun:not([hidden])) header small{display:none}
+ body nav button{padding-inline:5px}
+}
+@media(max-width:355px){
+ header small{display:none}
+ body nav button{padding-inline:4px;letter-spacing:0}
+}

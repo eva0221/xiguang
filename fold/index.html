@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隙光 · 折页</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;color:#345454;background:#f3f4ef;font:14px "PingFang SC",sans-serif;user-select:none}
+canvas{width:100vw;height:100dvh;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas:focus:not(:focus-visible),button:focus:not(:focus-visible){outline:none}
+canvas:focus-visible,button:focus-visible{outline:2px solid #5c8680}
+canvas:active{cursor:grabbing}
+#grip{position:fixed;pointer-events:none;transform-origin:center;height:0;color:#22493f;filter:drop-shadow(0 0 2px white)}
+#grip::before,#grip::after{content:"";position:absolute;width:7px;height:7px;top:-5px;border:solid currentColor;border-width:2px 2px 0 0}
+#grip::before{left:-5px;transform:rotate(-135deg)}
+#grip::after{right:-5px;transform:rotate(45deg)}
+#grip[data-turn="1"]::before,#grip[data-turn="-1"]::after{opacity:.18}
+#chapter{font:inherit;border:0;background:none;color:#345454;font-size:14px;letter-spacing:.13em;padding:8px;cursor:pointer;pointer-events:auto}
+footer{gap:14px}
+header,nav,footer{position:fixed;display:flex;align-items:center}
+header{left:4vw;top:4vh;gap:18px;font:500 28px 'Songti SC',serif;letter-spacing:.24em;pointer-events:none}
+small{font:13px 'Songti SC',serif;letter-spacing:.28em}
+nav{right:3vw;top:4vh;gap:4px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;letter-spacing:.09em;padding:11px 14px;border-radius:30px}
+button:hover,button[aria-pressed=true]{background:#ffffff90}
+button:disabled{opacity:.34;cursor:default}
+footer{bottom:4vh;left:50%;transform:translateX(-50%);pointer-events:none;font-size:13px;letter-spacing:.14em;text-shadow:0 0 5px white;white-space:nowrap}
+@media(max-width:620px){
+ header{left:50%;transform:translateX(-50%);top:3vh;font-size:23px}
+ nav{width:100%;top:9vh;right:0;justify-content:center}
+ footer{flex-direction:column;gap:6px}
+ button,footer{font-size:12px;letter-spacing:.06em}
+ button{padding:11px 9px}
+}
+@media(min-width:490px) and (max-width:620px){
+ body:has(#back:not([hidden])) header{left:4vw;transform:none}
+ nav:has(#back:not([hidden])){top:2vh;right:3vw;width:auto}
+}
+footer.passed{bottom:3.6vh;color:#78521d;font:500 clamp(17px,2.4vh,23px) "Songti SC","STSong",serif;letter-spacing:.28em;text-shadow:0 0 12px #fff8d8}
+footer.passed span{padding-left:.28em}
+@media(prefers-reduced-motion:no-preference){
+ footer.passed span{animation:pass 1.7s ease-out}
+ @keyframes pass{0%{opacity:.15;letter-spacing:.48em}40%{color:#a5680d;text-shadow:0 0 9px #ffdf82,0 0 22px #ffefba}}
+}
+@media(max-width:620px){footer.passed{flex-direction:row;gap:8px}}
+dialog{background:none;border:0;color:inherit;text-align:center;overflow:visible;padding:0}
+dialog::backdrop{background:radial-gradient(ellipse,#f5f4f1,#e0e3e1)}
+dialog h1{font:500 clamp(19px,3vh,28px) 'Songti SC',serif;letter-spacing:.32em;margin:0}
+dialog canvas{width:min(92vw,78vh,580px);height:auto;cursor:pointer;mask-image:radial-gradient(ellipse closest-side,black 54%,transparent 100%)}
+dialog button{font:16px 'Songti SC',serif;letter-spacing:.25em;padding:12px 18px}
+#hint{max-width:90vw;line-height:1.8}
+#hint::backdrop{background:#f3f4eff0}
+#hint p{margin:20px auto;letter-spacing:.08em}
+#hint button{font-size:15px;padding:10px 14px;letter-spacing:.1em}
+#hint button[value=align]{color:#875e29}
+</style><link rel="stylesheet" href="../game.css">
+<canvas tabindex="0" aria-label="玻璃四面体。拖空白转动玻璃，直接拖动角块拧转。数字 1 到 4 选角，Q、E 拧角，空格沿光看，Z 撤销。"></canvas>
+<div id="grip" hidden aria-hidden="true"></div>
+<header>隙光<small>一　折页</small></header>
+<nav><button id="sun">沿光看</button><button id="target">目标</button><button id="home" aria-haspopup="dialog">提示</button><button id="undo" disabled>撤销</button><button id="reset">重来</button><button id="shuffle">换局</button></nav>
+<dialog id="preview" aria-labelledby="goal">
+ <h1 id="goal">目标</h1>
+ <canvas role="img" aria-label="目标光影"></canvas>
+ <button id="begin">开始探索</button>
+</dialog>
+<footer><span role="status" aria-atomic="true"></span></footer>
+<dialog id="hint" aria-labelledby="hintTitle" aria-describedby="hintText">
+ <h1 id="hintTitle">扶正玻璃</h1>
+ <p id="hintText">让整块玻璃对准光源，保留当前角块与纸面。<br>每局一次，撤销或重来不返还。</p>
+ <form method="dialog">
+  <button autofocus>继续探索</button>
+  <button value="align">使用一次</button>
+ </form>
+</dialog>
+<script src="../three.js"></script><script src="body.js"></script><script src="light.js"></script><script src="../common.js"></script><script src="play.js"></script>
+</html>
