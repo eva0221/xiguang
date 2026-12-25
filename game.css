@@ -21,3 +21,32 @@ a:hover{color:#916324}
  header small{display:none}
  body nav button{padding-inline:4px;letter-spacing:0}
 }
+#moreActions{display:none}
+#actions::backdrop{background:#f3f4eff2}
+#actions button{display:block;width:230px;min-height:52px;margin:8px auto}
+#actions small{display:block;color:#476763;letter-spacing:.12em;margin-top:4px}
+#actions [value=cancel]{margin-top:24px}
+@media(pointer:coarse) and (max-width:960px){
+ html,body{overscroll-behavior:none}
+ canvas,[role=slider],nav,header{-webkit-touch-callout:none;-webkit-user-select:none}
+ button,a{touch-action:manipulation;-webkit-tap-highlight-color:rgba(52,84,84,.09)}
+ #moreActions{display:inline-block}
+ nav #reset,nav #shuffle{display:none}
+ body header,body nav{top:max(4px,env(safe-area-inset-top));height:44px}
+ body header{left:max(10px,env(safe-area-inset-left));gap:6px;font-size:18px;letter-spacing:.1em}
+ body nav{right:max(8px,env(safe-area-inset-right));gap:2px;font-size:13px}
+ body nav button,header a,footer a{min-width:44px;min-height:44px;padding:0 5px;line-height:44px;text-align:center}
+ body nav button{font-size:13px;letter-spacing:.03em}
+ body header a::after{content:'‹';float:left;margin:0 4px 0 0;font-size:16px;line-height:44px}
+ body:has(footer) #music{top:calc(max(4px,env(safe-area-inset-top)) + 44px);right:max(8px,env(safe-area-inset-right))}
+ body footer,body footer.passed{bottom:max(12px,env(safe-area-inset-bottom))}
+ body footer{font-size:12px;letter-spacing:.06em}
+ body #depth,body .depth{left:min(calc(50% + 34vh),calc(100% - 39px - env(safe-area-inset-right)));top:min(70dvh,calc(50% + 33vw))}
+ body .depth.left{left:max(calc(50% - 34vh),calc(39px + env(safe-area-inset-left)))}
+}
+@media(pointer:coarse) and (max-width:355px){
+ body nav{right:3px;gap:0}
+ body header{left:4px}
+ body nav button{font-size:12px;padding:0 2px}
+ body footer{font-size:11px;letter-spacing:0}
+}

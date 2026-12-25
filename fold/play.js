@@ -207,7 +207,7 @@ canvas.onpointerdown=e=>{
   message();return
  }
  const tangent=V(),hit=touches.size===1&&!e.shiftKey&&(!folding||combined)?pick(e.clientX,e.clientY,tangent):null
- drag={x:e.clientX,y:e.clientY,i:null,u:0,tangent,center:hit==='fixed'}
+ drag={pair:touches.size===2,x:e.clientX,y:e.clientY,i:null,u:0,tangent,center:hit==='fixed'}
  if(hit===null)drag.spin=[object.rotation.x,object.rotation.y]
  if(typeof hit==='number')grip(hit,e)
  else message()
@@ -218,7 +218,7 @@ canvas.onpointermove=e=>{
   canvas.style.cursor=target===null?'default':target==='glass'?'grab':'ns-resize'
  }
  const last=touches.get(e.pointerId)
- if(!drag||!last)return
+ if(!drag||!last||!acceptsMove(e,last))return
  touches.set(e.pointerId,e)
  if(drag.page!=null){
   if(beam&&!drag.moved&&Math.abs(drag.y-e.clientY)<4)return
@@ -272,7 +272,7 @@ canvas.onwheel=e=>{
  e.preventDefault();spin(-e.deltaX*.005,-e.deltaY*.005,'wheel')
 }
 addEventListener('keydown',e=>{
- if(preview.open||hint.open)return
+ if(preview.open||hint.open||actions.open)return
  if(e.key==='Escape')return cancel()
  if(e.metaKey||e.ctrlKey||drag||motion||e.target.tagName==='BUTTON'&&e.key===' ')return
  const k=e.key.toLowerCase()

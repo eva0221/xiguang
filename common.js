@@ -74,3 +74,33 @@ function startGame(){
  newRound()
  requestAnimationFrame(tick)
 }
+
+// Wait for intent before recording any movement. While waiting, the last
+// pointer position stays at contact so the first deliberate drag loses no travel.
+function acceptsMove(e,last){
+ if(e.pointerType!=='touch')return true
+ if(drag.pair&&touches.size===1)return false
+ if(drag.touchStarted)return true
+ const dx=Math.abs(e.clientX-last.clientX),dy=Math.abs(e.clientY-last.clientY)
+ if(drag.page!=null||drag.paper!=null){
+  if(dy<8||dy<dx)return false
+ }else if(Math.hypot(dx,dy)<8)return false
+ drag.touchStarted=true
+ return true
+}
+
+$('nav').insertAdjacentHTML('beforeend','<button id="moreActions" aria-haspopup="dialog">更多</button>')
+document.body.insertAdjacentHTML('beforeend',`<dialog id="actions" aria-label="本局操作">
+ <form method="dialog">
+  <button value="reset">重来<small>回到本局起点</small></button>
+  <button value="shuffle">换局<small>重新打乱</small></button>
+  <button value="cancel" autofocus>继续探索</button>
+ </form>
+</dialog>`)
+const actions=$('#actions')
+$('#moreActions').onclick=()=>{if(!drag&&!motion)actions.showModal()}
+actions.querySelector('form').onsubmit=e=>{
+ const id=e.submitter?.value
+ if(id==='reset'||id==='shuffle')$('#'+id).click()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&drag)cancel()})

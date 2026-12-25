@@ -169,12 +169,12 @@ canvas.onpointerdown=e=>{
  touches.set(e.pointerId,e)
  release()
  const tangent=V(),hit=touches.size===1&&!e.shiftKey?pick(e.clientX,e.clientY,tangent):null
- drag={x:e.clientX,y:e.clientY,i:null,u:0,tangent,center:hit==='fixed'}
+ drag={pair:touches.size===2,x:e.clientX,y:e.clientY,i:null,u:0,tangent,center:hit==='fixed'}
  if(rails.includes(e.currentTarget)&&touches.size===1){
   e.preventDefault()
   drag.paper=sheet
   drag.rail=rails.indexOf(e.currentTarget)
-  slide(e.clientY)
+  if(e.pointerType!=='touch')slide(e.clientY)
  }else if(hit===null&&touches.size===1&&!e.shiftKey&&
     onPaper(e)){
   drag.paper=sheet
@@ -185,7 +185,7 @@ canvas.onpointerdown=e=>{
 for(const rail of rails)rail.onpointerdown=canvas.onpointerdown
 canvas.onpointermove=e=>{
  const last=touches.get(e.pointerId)
- if(!drag||!last)return
+ if(!drag||!last||!acceptsMove(e,last))return
  touches.set(e.pointerId,e)
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(drag.paper!=null){
@@ -239,7 +239,7 @@ canvas.onwheel=e=>{
  e.preventDefault();spin(-e.deltaX*.005,-e.deltaY*.005,'wheel');message()
 }
 addEventListener('keydown',e=>{
- if(preview.open||hint.open)return
+ if(preview.open||hint.open||actions.open)return
  if(e.key==='Escape')return cancel()
  if(e.metaKey||e.ctrlKey||drag||motion)return
  const k=e.key.toLowerCase()
