@@ -57,11 +57,6 @@ function stopSpin(before,source){
  if(source==='wheel'&&last?.[3]==='wheel'&&now-last[4]<300)last[4]=now
  else moves.push([...before,'spin',source,now])
 }
-function spin(dx,dy,source){
- const {x,y}=object.rotation
- orient(x+dy,y+dx)
- if(!drag)stopSpin([x,y],source)
-}
 
 let scramble=[],depths,opening,hintUsed=false
 function shuffle(){

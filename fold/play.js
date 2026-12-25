@@ -86,11 +86,6 @@ function stopSpin(before,source){
  else history.push([...before,'spin',source,now,exposure])
  if(exposure){exposure=null;bands=null}
 }
-function spin(dx,dy,source){
- const {x,y}=object.rotation
- orient(x+dy,y+dx)
- if(!drag)stopSpin([x,y],source)
-}
 function fly(a,p){
  flight={a:yaw,p:pitch,da:Math.atan2(Math.sin(a-yaw),Math.cos(a-yaw)),dp:p-pitch,time:performance.now()}
  message()

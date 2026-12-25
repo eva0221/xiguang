@@ -1,0 +1,13 @@
+main a.won::after{content:'✦';position:absolute;margin:.12em 0 0 .16em;color:#aa7121;font:16px Georgia,serif;text-shadow:0 0 7px #ffdf85}
+aside a.won::after{font-size:12px}
+#music{position:fixed;right:2vw;bottom:2vh;height:44px;padding:0 12px;border:0;background:transparent;color:#365957;font:13px 'Songti SC',serif;letter-spacing:.09em;cursor:pointer}
+#music:hover,#music[aria-pressed=true]{color:#835b23}
+@media(max-width:740px),(max-height:560px){
+ #music{top:4px;right:6px;bottom:auto}
+ body:has(footer) #music{top:45px;right:1vw;font-size:12px}
+ main a.won::after{font-size:12px}
+ aside a.won::after{font-size:10px;margin-left:0}
+}
+@media(orientation:landscape) and (max-height:560px){
+ main~#music{right:auto;left:5px}
+}

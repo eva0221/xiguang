@@ -7,6 +7,17 @@ $('header').innerHTML='<a href="../index.html" aria-label="返回选关">隙光<
 $('#goal').textContent=level===11?'圣诞终章　·　星夜':titles[level]
 const onward=level===9?'../11/index.html':level>=10?'../index.html':level<4?'index.html?'+(level+1):'../'+(level+1)+'/index.html'
 $('footer').insertAdjacentHTML('beforeend','<a href="'+onward+'">'+(level>=10?'选关':'下一关')+'　↗</a>')
+function spin(dx,dy,source){
+ const {x,y}=object.rotation
+ // The yaw axis can point down on screen after a vertical flip.
+ // Keep one direction per drag. Alignment uses model angles directly.
+ const tilt=drag?.spin?.[0]??x
+ const view=camera.matrixWorld.elements
+ const axisUp=view[5]*Math.cos(tilt)+view[6]*Math.sin(tilt)
+ const reversed=source!=='level'&&axisUp < -1e-8
+ orient(x+dy,y+(reversed?-dx:dx))
+ if(!drag)stopSpin([x,y],source)
+}
 function randomPose(){
  return [-.21-Math.random()*.11,(Math.random()<.5?-1:1)*(.28+Math.random()*.20)]
 }
