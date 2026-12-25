@@ -9,7 +9,7 @@ uniform vec4 frame[48];
 const vec3 ground=vec3(0,1,0);
 uniform vec4 lens[48];
 uniform highp sampler2DArray cuts;
-uniform float focalDepth;
+
 uniform bool flatGlass;
 uniform float height,slope;
 const vec3 sun=vec3(0,-1,0),S=vec3(1,0,0),T=vec3(0,0,1);
@@ -71,7 +71,7 @@ bool slab(vec3 p,vec3 d,bool inside,out float t,out vec3 normal,int id){
    float at=inside?U:L;
    vec3 r=p+d*at;
    vec2 uv=(vec2(dot(r,u),dot(r,v))+center)/${stock};
-   vec3 h=textureLod(cuts,vec3(uv,side?1.:0.),0.).xyz;
+   vec3 h=textureLod(cuts,vec3(uv,(id<4?0.:2.)+(side?1.:0.)),0.).xyz;
    vec3 grad=vec3(0,0,1)-h.y*u-h.z*v;
    float error=r.z-h.x;
    if(error<.00001)break;
@@ -154,11 +154,11 @@ void main(){
  // Lamp plane at y=4, upstream of every glass surface.
  vec2 lamp=p.xz;
  vec2 side=vec2(abs(lamp.x),lamp.y);
- float outer=length((side-vec2(1.63,0.))/vec2(.17,.63));
- float inner=length((abs(lamp)-vec2(.51,1.29))/vec2(.40,.146));
- vec3 beam=vec3(4.7,5.4,5.6)*(exp(-pow(outer,4.))+exp(-pow(inner,4.)));
+ float outer=length((side-vec2(1.63,0.))/vec2(.197,.64));
+ float inner=length((abs(lamp)-vec2(.51,1.29))/vec2(.40,.114));
+ vec3 beam=vec3(4.7,5.4,5.6)*(.9*exp(-pow(outer,4.))+1.22*exp(-pow(inner,4.)));
 
- vec3 E=fill?vec3(.038+.962*smoothstep(1.85,3.25,length(lamp))):beam;
+ vec3 E=fill?vec3(.125+.875*smoothstep(1.9,3.25,length(lamp))):beam;
  if(max(E.x,max(E.y,E.z))<.0001)return;
  int owner=-1;
  for(int j=0;j<6;j++){
@@ -262,7 +262,7 @@ vec3 outside(vec3 p,vec3 d){
 }
 
 vec3 background(vec2 xy){
- vec3 p=paperEye*vec3(xy,10.)+vec3(0.,focalDepth-height,0.);
+ vec3 p=paperEye*vec3(xy,10.)+vec3(0.,-height,0.);
  return paper(p-floorT(p,-paperEye[2])*paperEye[2]);
 }
 vec3 observeRay(vec2 xy,vec2 bg){
@@ -318,7 +318,7 @@ function program(v,f){
 }
 const scatter=program(photon,deposit),display=program(screen,observe)
 let distance=4.2
-const focalDepth=13.15
+const focalDepth=9.85
 const fullPrecision=!!(gl.getExtension('EXT_float_blend')&&gl.getExtension('OES_texture_float_linear'))
 const buffer=gl.createFramebuffer(),map=gl.createTexture()
 gl.bindTexture(gl.TEXTURE_2D,map)
@@ -373,6 +373,10 @@ function closedLoops(){
 // Both arcs must send light to the crossing between the enclosed spaces.
 function crossing([a,b]){
  if(!a||!b||b.left-a.right>7||b.left<=a.right)return false
+ // Compare the visible centres on the actual sloping sheet, in screen space.
+ const dx=b.x-a.x
+ const dy=(b.y-a.y)*Math.sin(pitch)+slope*dx*Math.cos(pitch)
+ if(Math.abs(dx*Math.sin(roll)+dy*Math.cos(roll))>.165*dx)return false
  const x=2*(a.right+b.left+1),y=(a.y+b.y)/2
  let sum=0
  for(let j=y-2;j<=y+2;j++)for(let i=x-2;i<=x+2;i++){
@@ -384,8 +388,8 @@ function crossing([a,b]){
 gl.activeTexture(gl.TEXTURE1)
 const cuts=gl.createTexture()
 gl.bindTexture(gl.TEXTURE_2D_ARRAY,cuts)
-gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA16F,gridSize,gridSize,2)
-for(const layer of [0,1])gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,layer,gridSize,gridSize,1,gl.RGBA,gl.FLOAT,mill(layer))
+gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA16F,gridSize,gridSize,4)
+for(const layer of [0,1,2,3])gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,layer,gridSize,gridSize,1,gl.RGBA,gl.FLOAT,mill(layer%2,layer<2?1:-1))
 gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
 gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
 gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
@@ -396,7 +400,6 @@ function use(p){
  gl.useProgram(p)
  gl.uniform1i(loc(p,'cuts'),1)
  gl.uniform4fv(loc(p,'lens'),lensFrame)
- gl.uniform1f(loc(p,'focalDepth'),focalDepth)
  gl.uniform1i(loc(p,'held'),drag?.i??(p===scatter?motion?.i:null)??-1)
  gl.uniform4fv(loc(p,'frame'),frames)
  gl.uniform1f(loc(p,'height'),distance)

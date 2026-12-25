@@ -75,7 +75,7 @@ function view(){
   glassScale=Math.min(glassScale,Math.max(1,h*.5-60)/6.2)
   glassY=Math.max(glassY,56+glassScale*3.1)
  }
- camera.quaternion.setFromEuler(new T.Euler(-pitch,0,0,'YXZ'))
+ camera.quaternion.setFromEuler(new T.Euler(-pitch,0,roll,'YXZ'))
  camera.position.set(0,0,16).applyQuaternion(camera.quaternion)
  camera.left=-centerX/glassScale;camera.right=(w-centerX)/glassScale
  camera.top=glassY/glassScale;camera.bottom=(glassY-h)/glassScale

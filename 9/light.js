@@ -158,7 +158,7 @@ void main(){
  float inner=length((abs(lamp)-vec2(.51,1.29))/vec2(.407,.144));
  vec3 beam=vec3(4.7,5.4,5.6)*(exp(-pow(outer,4.))+2.3*exp(-pow(inner,4.)));
 
- vec3 E=fill?vec3(.038+.962*smoothstep(1.85,3.25,length(lamp))):beam;
+ vec3 E=fill?vec3(.10+.90*smoothstep(1.85,3.25,length(lamp))):beam;
  if(max(E.x,max(E.y,E.z))<.0001)return;
  int owner=-1;
  for(int j=0;j<6;j++){

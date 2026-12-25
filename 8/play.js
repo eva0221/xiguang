@@ -1,11 +1,11 @@
 'use strict'
-const pitch=Math.asin(.9),commitAt=.32,guide=$('#grip')
+const pitch=1.225,roll=-Math.atan(Math.cos(pitch)*(goalDepths[1]-goalDepths[0])/(2*offset)),commitAt=.32,guide=$('#grip')
 const touches=new Map(),moves=[],statusLine=$('[role=status]')
 let drag=null,motion=null,selected=0,changed=true
 
 let passed=false,flashAt=null,loops=[]
 const near=6.8,far=11.2
-const paperY=()=>centerY+(distance-focalDepth)*scale*.045
+const paperY=()=>centerY+5.73*scale+(distance-focalDepth)*scale*.045
 const rails=[...document.querySelectorAll('.depth')]
 let sheet,slope=0
 function focus(values){
@@ -39,13 +39,13 @@ function message(){
  guide.hidden=drag?.i==null
  $('footer').classList.toggle('passed',passed&&!drag&&!motion)
  $('#undo').disabled=!moves.length
- $('#home').disabled=hintUsed||passed||!!motion||!!drag
+ $('#home').disabled=passed||!!motion||!!drag
  statusLine.textContent=drag?.i!=null?'看这一角的光　·　沿 '+drag.guide+' 拧转':
  drag?.center?'滑向一条边选角':drag?.paper!=null?'左右滑轨各调一侧，拖投影让整张纸升降':
  drag||motion?'':passed?'相扣 · 已完成':
  loops.length===1?(loops[0].x<resolution/2?'左边':'右边')+'已闭合，看看另一侧的缺口':
- loops.length===2?'调纸距，让中间的光交叉成一点':
- '拖空白转整块，拧角，调纸距'
+ loops.length===2?'两侧已闭合　·　对照交点和两端的高度':
+ '拖空白转动　·　按住角看光　·　滑动两侧调焦'
 }
 function orient(x,y){
  object.rotation.set(x,y,0,'XYZ')
@@ -61,16 +61,16 @@ function stopSpin(before,source){
  else moves.push([...before,'spin',source,now])
 }
 
-let scramble=[],depths,opening,hintUsed=false
+let scramble=[],depths,opening
 function shuffle(){
  if(drag)return
- const next=ids.map(()=>Math.random()<.5?-1:1)
- if(next.every((d,i)=>d===scramble[i]))next[Math.floor(Math.random()*4)]*=-1
- hintUsed=false
+ const next=ids.map(i=>i>=2?(Math.random()<.5?-1:1):0)
+ if(next.every((d,i)=>d===scramble[i]))next[2+Math.floor(Math.random()*2)]*=-1
+ hintStep=0
  scramble=next
- opening=randomPose()
- depths=[7.4+Math.random()*.8,8.7+Math.random()*.5]
- if(Math.random()<.5)depths.reverse()
+ opening=[(Math.random()<.5?-1:1)*(.18+.06*Math.random()),(Math.random()<.5?-1:1)*(.16+.09*Math.random())]
+ // Either rail can bring its own loop into focus before its neighbour.
+ depths=[7.84+Math.random()*.26,9.48+Math.random()*.1]
  reset()
 }
 function reset(){
@@ -112,27 +112,25 @@ $('#target').onclick=()=>{
 reference.onclick=$('#begin').onclick=()=>preview.close()
 function showGoal(){
  // Capture only the solved light, before scrambling. Never reveal the corner or rail positions.
- focus([planeDepth,planeDepth]);sync()
+ focus(goalDepths);sync()
  for(let i=0;i<6;i++)light(false)
  draw()
  const ratio=canvas.width/innerWidth
- const y=(paperY()+Math.cos(pitch)*focalDepth*scale)*ratio
+ const y=paperY()*ratio
  reference.width=Math.round(6.6*scale*ratio)
  reference.height=Math.round(4.6*scale*ratio)
  reference.getContext('2d').drawImage(canvas,(reference.width-canvas.width)/2,reference.height/2-y)
  preview.showModal()
 }
-$('#home').onclick=()=>hint.showModal()
+let hintStep=0
+const clues=['只看两端的弧光，哪一段还没弯起来？','拖空白转动玻璃，试着让两端的弧向内弯。','按住一个角，看它照亮哪一段。让缺口两端接上。','分别滑动两侧，观察交点和两端能否齐平。']
+function clue(){
+ $('#hintText').textContent=clues[hintStep]
+ hint.querySelector('[value=more]').hidden=hintStep===clues.length-1
+}
+$('#home').onclick=()=>{clue();hint.showModal()}
 hint.querySelector('form').onsubmit=e=>{
- if(e.submitter?.value!=='align'||hintUsed)return
- const {x,y}=object.rotation
- if(Math.cos(x)===1&&Math.cos(y)===1){
-  statusLine.textContent='玻璃已扶正，本次未消耗提示'
-  return
- }
- hintUsed=true
- spin(-y,-x,'level')
- message()
+ if(e.submitter?.value==='more'){e.preventDefault();hintStep++;clue()}
 }
 function release(){
  if(!drag)return
@@ -159,6 +157,12 @@ function slide(y){
  const {top,height}=rails[drag.rail].firstElementChild.getBoundingClientRect()
  focus(drag.paper.map((v,i)=>i===drag.rail?near+(far-near)*(y-top)/height:v))
 }
+function onPaper(e){
+ const x=(e.clientX-centerX)/scale,y=(e.clientY-paperY())/scale
+ const u=x*Math.cos(roll)+y*Math.sin(roll)
+ const v=y*Math.cos(roll)-x*Math.sin(roll)
+ return Math.abs(u)+Math.abs(v-Math.cos(pitch)*slope*u)/Math.sin(pitch)<2.68
+}
 canvas.onpointerdown=e=>{
  if(motion||e.button!==0||touches.size>=2)return
  canvas.setPointerCapture(e.pointerId)
@@ -172,7 +176,7 @@ canvas.onpointerdown=e=>{
   drag.rail=rails.indexOf(e.currentTarget)
   slide(e.clientY)
  }else if(hit===null&&touches.size===1&&!e.shiftKey&&
-    Math.abs(e.clientX-centerX)+Math.abs(e.clientY-paperY()-Math.cos(pitch)*(focalDepth*scale+slope*(e.clientX-centerX)))/.9<2.68*scale){
+    onPaper(e)){
   drag.paper=sheet
  }else if(hit===null)drag.spin=[object.rotation.x,object.rotation.y]
  if(typeof hit==='number')grip(hit,e)
@@ -213,10 +217,10 @@ canvas.onpointermove=e=>{
 canvas.onpointerup=e=>{
  if(!touches.delete(e.pointerId)||touches.size||!drag)return
  if(drag.paper!=null){
-  const close=h=>Math.abs(h-planeDepth)<.68
+  const close=(h,i)=>Math.abs(h-goalDepths[i])<.68
   if(drag.rail!=null&&sheet[drag.rail]!==drag.paper[drag.rail])
-   focus(sheet.map((h,i)=>i===drag.rail&&close(h)?planeDepth:h))
-  else if(drag.rail==null&&sheet[0]!==drag.paper[0]&&sheet.every(close))focus([planeDepth,planeDepth])
+   focus(sheet.map((h,i)=>i===drag.rail&&close(h,i)?goalDepths[i]:h))
+  else if(drag.rail==null&&sheet[0]!==drag.paper[0]&&sheet.every(close))focus(goalDepths)
   recordPaper(drag.paper)
  }
  const {i,u,spin:before}=drag;drag=null
@@ -276,7 +280,7 @@ function tick(t){
  const update=!samples||(drag&&samples<6)||(!moving&&(samples<16||resolution===320))
  if(update){
   light(moving)
-  if(!moving&&samples===3)judge(t)
+  if(!moving&&samples===8)judge(t)
  }
  if(update||flashAt!==null){
   const u=flashAt===null?0:Math.min(1,(t-flashAt)/1700)

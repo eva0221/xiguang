@@ -158,7 +158,7 @@ void main(){
  float inner=length((abs(lamp)-vec2(.51,1.29))/vec2(.43,.16));
  vec3 beam=(lamp.x<0.?vec3(3.6,7.4,3.8):vec3(9.4,4.1,2.9))*(1.9*exp(-pow(outer,4.))+2.8*exp(-pow(inner,4.)));
 
- vec3 E=fill?vec3(.038+.962*smoothstep(1.85,3.25,length(lamp))):beam;
+ vec3 E=fill?vec3(.10+.90*smoothstep(1.85,3.25,length(lamp))):beam;
  if(max(E.x,max(E.y,E.z))<.0001)return;
  int owner=-1;
  for(int j=0;j<6;j++){
@@ -352,35 +352,49 @@ function starClosed(){
   }
   if(flux>16*samples*.21)mask[y*n+x]=1
  }
+ // Bridge only a one-cell gap in the measured light, never in the image.
+ const band=new Uint8Array(mask.length)
+ for(let i=n+1;i<mask.length-n-1;i++)if(mask[i]){
+  for(let j=-1;j<=1;j++)band.fill(1,i+j*n-1,i+j*n+2)
+ }
+ // Each tip has two edges. Match all twelve in a single orientation.
+ const outline=[[1.8,0],[.62,.51],[.9,1.71],[0,.78],[-.9,1.71],[-.62,.51],
+                [-1.8,0],[-.62,-.51],[-.9,-1.71],[0,-.78],[.9,-1.71],[.62,-.51]]
+ starTips=0
+ for(let angle=-90;angle<90;angle+=2){
+  const c=Math.cos(angle*Math.PI/180)*n/11,s=Math.sin(angle*Math.PI/180)*n/11
+  let tips=0,fringe=0
+  for(let j=0;j<12;j+=2){
+   const [u,v]=outline[j]
+   let intact=true
+   for(const [w,h] of [outline[(j+11)%12],outline[j+1]]){
+    for(let k=0;k<=16;k++){
+     const x=u+(w-u)*k/16,y=v+(h-v)*k/16
+     const at=Math.floor(n/2+y*c-x*s)*n+Math.floor(n/2+x*c+y*s)
+     if(!band[at])intact=false
+     if(!mask[at])fringe++
+    }
+   }
+   if(intact)tips++
+  }
+  if(fringe<=32&&tips===6){starTips=6;break}
+  starTips=Math.max(starTips,Math.min(tips,5))
+ }
+ if(starTips!==6)return false
  // A dark centre must be enclosed by the measured light.
  const mid=n/2
  queue[0]=mid*n+mid
- if(mask[queue[0]])return false
- mask[queue[0]]=2
+ if(band[queue[0]])return false
+ band[queue[0]]=2
  let size=1
  for(let i=0;i<size;i++){
   const a=queue[i]
   if(Math.hypot(a%n-mid,Math.floor(a/n)-mid)>2.1*n/11)return false
-  for(const b of [a-1,a+1,a-n,a+n])if(!mask[b]){mask[b]=2;queue[size++]=b}
+  for(const b of [a-1,a+1,a-n,a+n])if(!band[b]){band[b]=2;queue[size++]=b}
  }
- if(size<2*n*n/121)return false
- // Stray reflections can light a tip. Check the middle of each adjoining edge as well.
- function lit(x,y){
-  const col=Math.round((.5+x/11)*resolution),row=Math.round((.5+y/11)*resolution)
-  let sum=0
-  for(let j=row-5;j<row+5;j++)for(let i=col-5;i<col+5;i++){
-   const k=(j*resolution+i)*4
-   sum+=Math.max(data[k],data[k+1],data[k+2])
-  }
-  return sum>100*samples*.36
- }
- for(const x of [-1,1]){
-  if(!lit(1.8*x,0))return false
-  for(const y of [-1,1]){
-   if(!lit(.9*x,1.71*y)||!lit(.45*x,1.245*y)||!lit(.76*x,1.11*y)||!lit(1.21*x,.255*y))return false
-  }
- }
- return true
+ // The one-cell band leaves about 1.47 square units of dark core
+ // for a full upright star and 1.42 for an oblique one.
+ return size>=1.14*n*n/121
 }
 gl.activeTexture(gl.TEXTURE1)
 const cuts=gl.createTexture()
