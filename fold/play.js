@@ -7,7 +7,7 @@ let [yaw,pitch]=start,fold=.52,drag=null,motion=null,flight=null,selected=0
 let dirty=true,changed=true,solved=false,check=true,previous=null
 const pages=[0,0],paperMoves=[]
 let folding=false,combined=false,pageIndex=0
-let beam=false,imprint=false,exposure=null,printDirty=false
+let beam=false,imprint=false,exposure=null
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let glintStart=null,glint=0
 function paperAngle(i,angle){
@@ -44,7 +44,7 @@ function message(){
 
  $('#undo').disabled=!(folding?paperMoves:moves).length
  if(passed){
-  const text=beam?'一线已通过':imprint?'第四关已通过':combined?'第三关已通过':folding?'第二关已通过':'第一关已通过'
+  const text=beam?'第四关已通过':imprint?'留光已通过':combined?'第三关已通过':folding?'第二关已通过':'第一关已通过'
   if(statusLine.textContent!==text)statusLine.textContent=text
   return
  }
@@ -73,16 +73,12 @@ function message(){
   else if(drag?.spin)statusLine.textContent='转动玻璃，两侧一起变'
   else if(drag)statusLine.textContent=''
   else if(imprint){
-   const last=paperMoves.at(-1)
-   if(!exposure)statusLine.textContent=last?.[2]==='spin'&&last[5]?
-    '拧一下角，重新把白光印在纸上':
-    '拧一下玻璃角，把白光印在纸上'
-   else if(!bands||bands.includes(null))statusLine.textContent='拧动另一角，让白光从左连到右'
-   else statusLine.textContent=exposure.some(c=>c<.68)?
-    '先把纸放平些，再拧角留下新的金线':
-    pages.every((angle,i)=>Math.abs(Math.cos(angle)-exposure[i])<.06)?
-    '上下拖动投影，把重叠的两条线分开':
-    '让白光和金线在纸的折痕上交叉成 X'
+   statusLine.textContent=!exposure&&pages.some(v=>v>0)?'向下拖两侧彩影，把纸放平':
+    Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'拖上方空白，让白光靠近折痕':
+    !exposure?'拧角接通白光，让它在纸上留下金痕':
+    !bands?'金痕还在，重新接通白光':
+    pages.every(v=>v<.1)?'金痕已留下　·　向上拖动两侧彩影':
+    '让白光与对面的金痕接成 X'
   }else statusLine.textContent=Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'转动上方玻璃，找回两道白光':'拧角、折纸，让两边的白光各围成一个圆'
   return
  }
@@ -117,8 +113,7 @@ function stopSpin(before,source){
  const history=folding?paperMoves:moves
  const last=history.at(-1),now=performance.now()
  if(source==='wheel'&&last?.[3]==='wheel'&&now-last[4]<300)last[4]=now
- else history.push([...before,'spin',source,now,exposure])
- if(exposure){exposure=null;bands=null}
+ else history.push([...before,'spin',source,now])
 }
 function fly(a,p){
  flight={a:yaw,p:pitch,da:Math.atan2(Math.sin(a-yaw),Math.cos(a-yaw)),dp:p-pitch,time:performance.now()}
@@ -132,7 +127,7 @@ function sunlight(){
 function reset(){
  if(drag)return
  orient(...opening)
- exposure=bands=null;printDirty=false
+ exposure=bands=null
  motion=flight=previous=null;solved=false;fold=.52
  for(const o of corner){o.quaternion.identity();o.position.set(0,0,0)}
  if(folding){
@@ -157,11 +152,7 @@ function reset(){
 }
 function finish(i,d,undo){
  if(d&&!undo){
-  if(imprint&&!beam){
-   paperMoves.push([i,d,'turn',exposure])
-   exposure=pages.map(Math.cos)
-   printDirty=true
-  }else if(combined)paperMoves.push([i,d,'turn'])
+  if(combined)paperMoves.push([i,d,'turn'])
   else moves.push([i,d])
  }
  check=changed=true;message()
@@ -174,12 +165,10 @@ function settle(i,u,d,undo=false){
 function undo(){
  if(folding){
   if(drag||motion||!paperMoves.length)return
-  const entry=paperMoves.pop(),[i,d,kind,prior]=entry
-  if(kind==='spin'){orient(i,d);exposure=entry[5];printDirty=!!exposure}
-  else if(kind==='turn'){
-   if(imprint&&!beam){exposure=prior;printDirty=!!prior}
-   settle(i,0,-d,true)
-  }
+  const [i,d,kind]=paperMoves.pop()
+  if(exposure&&paperMoves.length<exposure.at)exposure=null
+  if(kind==='spin')orient(i,d)
+  else if(kind==='turn')settle(i,0,-d,true)
   else paperAngle(i,d)
   return
  }
@@ -382,7 +371,7 @@ function tick(t){
   sync()
   samples=0;changed=false
   if(check){
-   if(printDirty){capturePrint();printDirty=false}
+   if(imprint&&!beam)measurePrint()
    const wasSolved=solved
    check=false
    if(folding){

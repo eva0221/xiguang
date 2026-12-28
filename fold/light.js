@@ -409,7 +409,11 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
 gl.bindFramebuffer(gl.FRAMEBUFFER,printBuffer)
-gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,negative,0)
+// Sample live rays separately so a new turn cannot overwrite the dried print.
+const liveSlit=gl.createRenderbuffer()
+gl.bindRenderbuffer(gl.RENDERBUFFER,liveSlit)
+gl.renderbufferStorage(gl.RENDERBUFFER,gl.R8,384,384)
+gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,liveSlit)
 gl.activeTexture(gl.TEXTURE0)
 let bands=null
 function slitSampler(){
@@ -447,31 +451,41 @@ function levelBeam(){
  })
  return beamSides.every((fits,i)=>fits(pages[i]))
 }
-function capturePrint(){
+function measurePrint(){
  const centre=slitSampler(),origin=centre(.04)
- bands=[-1,1].map(side=>{
-  if(origin===null)return null
+ bands=null
+ if(origin===null)return
+ const slopes=[]
+ for(const side of [-1,1]){
   let count=0,xx=0,xz=0
   for(let j=1;j<=34;j++){
    const x=.05*j,z=centre(side*(x+.04))
    if(z===null)continue
    count++;xx+=x*x;xz+=x*(z-origin)
   }
-  return count>=31?xz/xx:null
- })
-}
-function crossed(){
- if(bands.includes(null))return false
- // Project a unit of paper both now and at exposure. Opposite arms should
- // continue through the crease with a visible opening between the two rays.
- const live=[],print=[]
- for(let i=0;i<2;i++){
-  const rise=Math.cos(paperPitch)*Math.tan(pages[i]),fall=Math.sin(paperPitch)*bands[i]
-  live[i]=rise-fall
-  print[i]=rise-fall*exposure[i]/Math.cos(pages[i])
-  if(live[i]-print[i]<.32)return false
+  if(count<31)return
+  slopes.push(xz/xx)
  }
- return Math.abs(live[0]+print[1])<.17&&Math.abs(live[1]+print[0])<.17
+ bands={origin,slopes}
+ // Only a continuous, usable trace on flat paper can dry. The same
+ // measured rays must be capable of crossing after the pages lift.
+ if(!exposure&&pages.every(v=>v===0)&&crossed(bands,[1.13,1.13])){
+  gl.activeTexture(gl.TEXTURE1)
+  gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,384,384)
+  gl.activeTexture(gl.TEXTURE0)
+  exposure={...bands,at:paperMoves.length}
+ }
+}
+function crossed(print=exposure,angles=pages){
+ if(!bands||!print||Math.abs(bands.origin-print.origin)>.10)return false
+ const live=[],ink=[]
+ for(let i=0;i<2;i++){
+  const rise=Math.cos(paperPitch)*Math.tan(angles[i])
+  live[i]=rise-Math.sin(paperPitch)*bands.slopes[i]
+  ink[i]=rise-Math.sin(paperPitch)*print.slopes[i]/Math.cos(angles[i])
+  if(live[i]-ink[i]<.32)return false
+ }
+ return Math.abs(live[0]+ink[1])<.17&&Math.abs(live[1]+ink[0])<.17
 }
 const buffer=gl.createFramebuffer(),map=gl.createTexture()
 gl.bindTexture(gl.TEXTURE_2D,map)
@@ -488,7 +502,7 @@ function use(p){
  gl.uniform1i(loc(p,'printing'),imprint)
  if(p===display){
   gl.uniform1i(loc(p,'negative'),1)
-  gl.uniform2f(loc(p,'stretch'),exposure?exposure[0]/Math.cos(pages[0]):0,exposure?exposure[1]/Math.cos(pages[1]):0)
+  gl.uniform2f(loc(p,'stretch'),exposure?1/Math.cos(pages[0]):0,exposure?1/Math.cos(pages[1]):0)
  }
  gl.uniform3fv(loc(p,'cutZ'),cutZ)
  gl.uniform1f(loc(p,'boreScale'),folding?1:Math.sin(start[1]))

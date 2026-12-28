@@ -341,6 +341,7 @@ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,channe
 gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1])
 gl.bindTexture(gl.TEXTURE_2D,map)
 const reading=new Float32Array(640*640*4)
+const wingEnergy=new Float32Array(160*160)
 function closedLoops(){
  const data=reading
  gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
@@ -356,6 +357,7 @@ function closedLoops(){
    let k=((4*y+j)*resolution+4*x)*4
    for(let i=0;i<4;i++,k+=4)flux+=Math.max(data[k],data[k+1],data[k+2])
   }
+  wingEnergy[y*n+x]=flux/(16*samples)
   if(flux>16*samples*.21)mask[y*n+x]=1
  }
  const loops=[]
@@ -376,7 +378,7 @@ function closedLoops(){
  return loops
 }
 // Each wing encloses a space around the common bright crossing.
-function crossing(loops){
+function enclosed(loops){
  const mid=resolution/2
  // Compare the visible tilt of both pairs, including the foreshortening of the paper.
  const wings=[]
@@ -392,12 +394,43 @@ function crossing(loops){
   if(Math.abs(rise)<.27||Math.abs(rise)>.65||direction*rise<0)return false
   direction=rise
  }
+ return true
+}
+// Compare eight measured edges under one rotation. Up to one missed
+// sample per edge accommodates small gaps without inventing light.
+function visibleWings(){
+ const n=resolution/4
+ angles:for(let angle=-.24;angle<.25;angle+=.04){
+  const c=Math.cos(angle)*n/11,s=Math.sin(angle)*n/11
+  const rise=slope*Math.cos(pitch)-Math.tan(angle)*Math.sin(pitch)
+  if(Math.abs(rise)<.27||Math.abs(rise)>.65)continue
+  for(const sx of [-1,1])for(const sz of [-1,1])for(const arc of [true,false]){
+   let misses=0,energy=0
+   for(let j=1;j<=16;j++){
+    const [u,v]=wingPoint(arc,j/16),x=sx*u,z=sz*v
+    const i=Math.floor(n/2+z*c-x*s)*n+Math.floor(n/2+x*c+z*s)
+    let peak=0
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+     if(dx*dx+dy*dy<=5)peak=Math.max(peak,wingEnergy[i+dy*n+dx])
+    }
+    if(peak<.21&&++misses>1)continue angles
+    // Exclude the shared centre and tips. One bright fleck cannot replace an arc.
+    if(j>=3&&j<=14)energy+=Math.min(peak,3)
+   }
+   if(energy/12<1.2)continue angles
+  }
+  return true
+ }
+ return false
+}
+function crossing(loops){
+ const mid=resolution/2
  let sum=0
  for(let j=mid-3;j<mid+3;j++)for(let i=mid-3;i<mid+3;i++){
   const k=(j*resolution+i)*4
   sum+=Math.min(reading[k],reading[k+1],reading[k+2])
  }
- return sum>36*samples*.85
+ return sum>36*samples*.85&&(enclosed(loops)||visibleWings())
 }
 gl.activeTexture(gl.TEXTURE1)
 const cuts=gl.createTexture()

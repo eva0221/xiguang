@@ -3,14 +3,17 @@
 // Coordinates on the stock are |x| and z before adding thickness.
 const focalPair=[8,10.5],planeDepth=(focalPair[0]+focalPair[1])/2,offset=1.23, eta=1.516, gridSize=224, stock=2.6
 const nx=Math.sqrt(2/3),ny=-1/Math.sqrt(3),k=Math.sqrt(eta*eta-2/3),beta=k+ny
+// Same two paths for milling and measuring the four wing outlines.
+function wingPoint(arc,t){
+ return arc?[1.55*t+.13*Math.sin(Math.PI*t),.52*t+.97*Math.sin(Math.PI*t)]:[1.55*Math.abs(t)**1.22,.52*t]
+}
 function mill(layer){
  const side=layer%2,tilt=(layer<2?1:-1)*(focalPair[1]-focalPair[0])/(2*offset)
  const path=[]
  let w=beta*(side ? .19:.27)
  for(let j=0;j<=128;j++){
   const t=j/128
-  const x=side?1.55*Math.abs(2*t-1)**1.22:1.55*t+.13*Math.sin(Math.PI*t)
-  const z=side ? .52*(2*t-1):.52*t+.97*Math.sin(Math.PI*t)
+  const [x,z]=wingPoint(!side,side?2*t-1:t)
   if(j){
    const u=side?1.8-.23*Math.abs(2*t-1):.81-.57*(t-1/256)
    const v=side ? .54-1.08*(t-1/256):1.42-.23*Math.sin(Math.PI*(t-1/256))

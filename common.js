@@ -1,12 +1,14 @@
 'use strict'
 const titles=['','折页','同形','双圆','留光','合光','双辉','错落','相扣','蝶影','一线','星夜']
 const level=Number(location.pathname.split('/').at(-2))||Number(location.search.slice(1))||1
-const numeral=level===11?'十':level===10?'番外':'〇一二三四五六七八九'[level]
+// Route IDs also identify saved wins. Keep them stable when reordering.
+const numeral=level===11?'十':level===4?'挑战':level===10?'四':'〇一二三四五六七八九'[level]
 document.title='光落成形 · '+titles[level]
 $('header').innerHTML='<a href="../index.html" aria-label="返回选关">光落成形</a><small>'+numeral+'　'+titles[level]+'</small>'
 $('#goal').textContent=level===11?'圣诞终章　·　星夜':titles[level]
-const onward=level===9?'../11/index.html':level>=10?'../index.html':level<4?'index.html?'+(level+1):'../'+(level+1)+'/index.html'
-$('footer').insertAdjacentHTML('beforeend','<a href="'+onward+'">'+(level>=10?'选关':'下一关')+'　↗</a>')
+const end=level===4||level===11
+const onward=end?'../index.html':level===3?'index.html?10':level===10?'../5/index.html':level===9?'../11/index.html':level<3?'index.html?'+(level+1):'../'+(level+1)+'/index.html'
+$('footer').insertAdjacentHTML('beforeend','<a href="'+onward+'">'+(end?'选关':'下一关')+'　↗</a>')
 function spin(dx,dy,source){
  const {x,y}=object.rotation
  // The yaw axis can point down on screen after a vertical flip.
@@ -81,7 +83,10 @@ function startGame(){
 
   pages.splice(0,2,...paperGoal[level])
   sync()
-  if(level===4){exposure=[1,1];capturePrint()}
+  if(level===4){
+   pages.fill(0);measurePrint()
+   pages.splice(0,2,...paperGoal[level])
+  }
  }else{
   focus(level===5?focalDepth:level===6?twinDepth:foci)
   sync()
@@ -137,7 +142,7 @@ const lessons={
  1:['看下面白光断开的地方。','按住一个玻璃角，看看对应的弧。','拧角接上断口，再上下拖彩影改变纸面。'],
  2:['看白心两边的高低。','上下拖动一侧彩影，另一侧会保持不动。','看彩影的上边缘，试着让两边齐平。'],
  3:['白光在折痕两边各围成一个圆。','拧角改变开口，折纸改变弧度。','先补齐白光，再上下拖动变形的那一侧。'],
- 4:['金色的是上一次拧角时留下的光。','先把两页向下放平，再拧角印下完整的白线。','把两页向上折，让白线与金线交叉。'],
+ 4:['纸放平时，完整的白光会留下金痕。','拖动一侧彩影，看看金痕和白光怎样分开。','让左边的白光接上右边的金痕，再看另一边。'],
  5:['观察三色光之间的距离。','上下拖投影，看看哪几束会靠近。','按住一个角，找到落单的那束光，再拧动它。'],
  6:['两侧各有一束白光。','拖动投影，让两边的光一起收拢。','如果只有一侧聚拢，按住玻璃角找另一侧缺的光。'],
  7:['两束光在不同的高度聚拢。','拖一侧滑轨，只改变这一侧的高度。','留住已经亮起的白点，拧角找另一束光。'],
