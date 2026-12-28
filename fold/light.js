@@ -232,17 +232,18 @@ float warmth(float x){
 }
 uniform float samples;
 out vec4 pixel;
-vec3 paper(vec3 p){
+${studio}
+vec3 paper(vec3 p,bool receiver){
  vec2 uv=uvLight(p);
  vec2 edge=abs(uv-.5);
  float reliable=1.-smoothstep(.445,.493,max(edge.x,edge.y));
  vec2 l=vec2(.93/float(textureSize(photons,0).x),0);
- vec3 flux=texture(photons,uv).rgb*4.;
- flux+=(texture(photons,uv+l).rgb+texture(photons,uv-l).rgb+
-   texture(photons,uv+l.yx).rgb+texture(photons,uv-l.yx).rgb)*2.;
- flux+=texture(photons,uv+l.xx).rgb+texture(photons,uv-l.xx).rgb+
-  texture(photons,uv+l-l.yx).rgb+texture(photons,uv-l+l.yx).rgb;
- vec3 direct=mix(vec3(1.),flux/(16.*samples),reliable);
+ vec4 flux=texture(photons,uv)*4.;
+ flux+=(texture(photons,uv+l)+texture(photons,uv-l)+
+   texture(photons,uv+l.yx)+texture(photons,uv-l.yx))*2.;
+ flux+=texture(photons,uv+l.xx)+texture(photons,uv-l.xx)+
+  texture(photons,uv+l-l.yx)+texture(photons,uv-l+l.yx);
+ vec3 direct=mix(vec3(1.),flux.rgb/(16.*samples),reliable);
  float r=dot(p.xz,p.xz);
  vec3 sky=vec3(.265,.32,.33);
  vec3 light=vec3(1.025,.975,.88)*exp(-r*.0038);
@@ -250,6 +251,12 @@ vec3 paper(vec3 p){
  float fold=slope(p.x);
  float side=folding?0.:fold*(p.x<0.?-.18:.12);
  vec3 base=(sky+direct*light*inversesqrt(1.+fold*fold))*(1.+side)*(.94+.12*fiber);
+ if(receiver){
+  float clearLight=max(0.,dot(direct,vec3(.2126,.7152,.0722))-reliable*flux.a/(16.*samples));
+  vec3 pigment=max(vec3(0.),direct-clearLight);
+  vec3 irradiance=sunlight(r)*clearLight+pigment*.64*exp(-.16*r-.004*r*r);
+  base=(room(r)+irradiance*inversesqrt(1.+fold*fold))*(1.+side)*(.974+.052*fiber);
+ }
  if(printing&&stretch.x>0.){
   vec2 q=vec2(p.x*ratio(p.x),p.z);
   vec2 d=vec2(.035,0);
@@ -258,13 +265,13 @@ vec3 paper(vec3 p){
  }
  if(glint>0.){
   float energy=texture(photons,uv).a*reliable/samples;
-  base+=energy*warmth(p.x)*vec3(2.7,1.06,.12)*inversesqrt(1.+fold*fold);
+  base+=energy*(receiver?exp(-.004*r*r):1.)*warmth(p.x)*vec3(2.7,1.06,.12)*inversesqrt(1.+fold*fold);
  }
  return base;
 }
 // Specular environment: bright strip windows in the studio dome.
 vec3 outside(vec3 p,vec3 d){
- float t=floorT(p,d);if(t<100.)return paper(p+t*d);
+ float t=floorT(p,d);if(t<100.)return paper(p+t*d,false);
  float b=dot(p,d);
  vec3 w=p+d*(sqrt(b*b+81.-dot(p,p))-b);
  float x=dot(w,vec3(.79,-.47,.39)), y=dot(w,ground);
@@ -278,7 +285,7 @@ vec3 outside(vec3 p,vec3 d){
 // In chapter four the paper stays in its reading view while the glass is inspected.
 vec3 background(vec2 xy){
  vec3 p=paperEye*vec3(xy,10.);
- return paper(p-floorT(p,-paperEye[2])*paperEye[2]);
+ return paper(p-floorT(p,-paperEye[2])*paperEye[2],true)+haze();
 }
 vec3 observeRay(vec2 xy,vec2 bg){
  vec3 p=eye*vec3(xy,printing?3.3:10.);
@@ -286,7 +293,7 @@ vec3 observeRay(vec2 xy,vec2 bg){
  for(int j=0;j<6;j++){
   float t=floorT(p,d);
   vec3 n;int id=first(p,d,t,n);
-  if(folding&&j==0&&id<0)return background(bg);
+  if(j==0&&id<0)return background(bg);
   if(id<0)return sum+E*outside(p,d);
   if(held>=0&&int(frame[id*3].w)==held)E*=.48;
   p+=d*t;

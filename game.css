@@ -50,3 +50,19 @@ a:hover{color:#916324}
  body nav button{font-size:12px;padding:0 2px}
  body footer{font-size:11px;letter-spacing:0}
 }
+
+/* Keep the same dusk palette through the objective, play and completion. */
+body{background:#243b43;color:#fdf7e8}
+body header,body nav,body footer,body #music{text-shadow:0 1px 5px #142d36,0 1px 12px #183336}
+body #music,body #chapter,body #actions small{color:#ecede2}
+body button:hover,body button[aria-pressed=true]{background:#fff4d618}
+body a:hover,body #music:hover,body #music[aria-pressed=true],body #hint button[value=align],body #hint button[value=more]{color:#ffe1a2}
+body footer.passed,body:has(footer.passed) header small{color:#ffe0a0;text-shadow:0 1px 6px #183336,0 0 14px #f0c38055}
+body #grip{color:#fff5cd;filter:drop-shadow(0 0 3px #324745)}
+body .depth,body #depth{color:#fff3d7;filter:drop-shadow(0 1px 3px #162c36)}
+body dialog::backdrop,body #hint::backdrop,body #actions::backdrop{background:radial-gradient(ellipse at center,#41585d,#243645 78%)}
+body #preview canvas{mask-image:radial-gradient(ellipse closest-side,#000 60%,transparent)}
+@keyframes pass{0%{opacity:.86;letter-spacing:.48em}40%{color:#fff4cd;text-shadow:0 1px 6px #183336,0 0 14px #ffdf85}}
+body>canvas{mask-image:linear-gradient(to bottom,#000c,#000 13%,#000 85%,#0004)}
+body button:disabled{opacity:.55}
+body #depth,body .depth{opacity:.88}

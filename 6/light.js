@@ -225,7 +225,8 @@ vec3 diffuse(vec2 uv,float level){
  return .25*(textureLod(photons,uv+d,level).rgb+textureLod(photons,uv-d,level).rgb+
              textureLod(photons,uv+d.yx,level).rgb+textureLod(photons,uv-d.yx,level).rgb);
 }
-vec3 paper(vec3 p){
+${studio}
+vec3 paper(vec3 p,bool receiver){
  vec2 uv=uvLight(p);
  vec2 edge=abs(uv-.5);
  float reliable=1.-smoothstep(.445,.493,max(edge.x,edge.y));
@@ -242,6 +243,10 @@ vec3 paper(vec3 p){
  vec3 sky=vec3(.215,.255,.28);
  vec3 light=vec3(1.025,.975,.88)*exp(-r*.0038);
  float fiber=noise(floor(p.xz*147.));
+ if(receiver){
+  sky=room(r);
+  light=focusLight(r);
+ }
  if(isolate)sky*=.82;
  vec3 base=(sky+direct*light)*(.94+.12*fiber);
  if(flash>0.&&reliable>0.){
@@ -252,13 +257,13 @@ vec3 paper(vec3 p){
    glow+=textureLod(photons,uv+vec2(cos(a),sin(a))*.013*sqrt(float(k)),lod+.5).a;
   }
   glow/=12.*samples;
-  base+=reliable*flash*glow*vec3(1.5,.72,.095);
+  base+=(receiver?exp(-.004*r*r):1.)*reliable*flash*glow*vec3(1.5,.72,.095);
  }
  return base;
 }
 // Specular environment: bright strip windows in the studio dome.
 vec3 outside(vec3 p,vec3 d){
- float t=floorT(p,d);if(t<100.)return paper(p+t*d);
+ float t=floorT(p,d);if(t<100.)return paper(p+t*d,false);
  float b=dot(p,d);
  vec3 w=p+d*(sqrt(b*b+81.-dot(p,p))-b);
  float x=dot(w,vec3(.79,-.47,.39)), y=dot(w,ground);
@@ -272,7 +277,7 @@ vec3 outside(vec3 p,vec3 d){
 
 vec3 background(vec2 xy){
  vec3 p=paperEye*vec3(xy,10.)+vec3(0.,focalDepth-height,0.);
- return paper(p-floorT(p,-paperEye[2])*paperEye[2]);
+ return paper(p-floorT(p,-paperEye[2])*paperEye[2],true)+haze();
 }
 vec3 observeRay(vec2 xy,vec2 bg){
  vec3 p=eye*vec3(xy,3.3);

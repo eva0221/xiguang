@@ -15,22 +15,22 @@ if(location.hash!=='#menu'){
 <title>隙光 · 十章</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;color:#27494b;background:#efefeb;font-family:"Songti SC",STSong,serif}
+body{margin:0;color:#fdf7e8;background:#243b43;font-family:"Songti SC",STSong,serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 main{position:relative;min-height:100svh;width:min(42vw,560px);margin-left:51vw;display:flex;flex-direction:column;justify-content:center;padding:5vh 0}
 h1{font-size:clamp(40px,6vw,84px);font-weight:500;letter-spacing:.3em;margin:0}
 p{margin:1.1em 0 1em;letter-spacing:.24em;font-size:14px}
 nav{display:grid;grid-template-columns:repeat(3,1fr);gap:2vh 0}
 a{color:inherit;text-decoration:none;white-space:nowrap;padding:14px 0;font-size:clamp(19px,2vw,27px);letter-spacing:.18em;transition:color .25s}
-.intro{align-self:flex-start;color:#765927;font-size:17px;margin-bottom:1vh}
+.intro{align-self:flex-start;color:#ffe0a0;font-size:17px;margin-bottom:1vh}
 .intro span{font:13px "Songti SC",serif;letter-spacing:.14em}
 @media(max-width:740px) and (orientation:portrait){.intro{align-self:center;padding:9px 0;margin:0}}
-a:hover,a:focus-visible{color:#9b5a26}
-span{font:italic 14px Georgia,serif;color:#607b79;letter-spacing:.06em;margin-right:1em}
+a:hover,a:focus-visible{color:#ffe0a0}
+span{font:italic 14px Georgia,serif;color:#cedbd4;letter-spacing:.06em;margin-right:1em}
 aside{margin-top:4vh;font-size:13px;letter-spacing:.14em}
 aside a{font-size:15px}
 aside{display:flex;gap:2em;flex-wrap:wrap}
-.star{color:#9b4939}
+.star{color:#ffbea7}
 @media(max-width:740px){aside{justify-content:center;gap:12px}aside a{font-size:13px}}
 @media(max-width:740px) and (orientation:portrait){
  main{margin:auto;width:88vw;min-height:100svh;padding:44svh 0 4svh;text-align:center}
@@ -49,6 +49,9 @@ aside{display:flex;gap:2em;flex-wrap:wrap}
 @media(orientation:landscape) and (max-height:540px){
  main{width:48vw;padding:1em 0}nav{gap:0}a{font-size:16px;padding:9px 0}p,aside{margin:1em 0}span{margin-right:.3em}
 }
+body #music,body #music:hover,body #music[aria-pressed=true]{color:#ffe7bc;text-shadow:0 1px 5px #142d36}
+main{text-shadow:0 1px 5px #142d36}
+body main a.won::after{color:#ffe0a0}
 </style><link rel="stylesheet" href="keepsake.css">
 <canvas aria-hidden="true"></canvas>
 <main>
@@ -68,7 +71,7 @@ aside{display:flex;gap:2em;flex-wrap:wrap}
 </nav>
 <aside><a class="star" href="11/index.html">圣诞终章　·　星夜</a><a href="fold/index.html?10">番外　·　一线　↗</a></aside>
 </main>
-<script src="keepsake.js?v=first1"></script><script src="three.js"></script><script src="9/body.js"></script><script src="9/surface.js"></script><script src="9/light.js"></script>
+<script src="keepsake.js?v=first1"></script><script src="three.js"></script><script src="9/body.js"></script><script src="9/surface.js"></script><script src="studio.js"></script><script src="9/light.js?v=dusk1"></script>
 <script>
 const pitch=Math.asin(.9),drag=null,motion=null,slope=0
 distance=planeDepth
