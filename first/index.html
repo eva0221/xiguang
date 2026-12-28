@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>隙光 · 初遇</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#243b43;color:#fdf7e8;overflow:hidden;overscroll-behavior:none;font:15px 'Songti SC','STSong',serif;user-select:none}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;-webkit-touch-callout:none;cursor:default}
+canvas:focus:not(:focus-visible){outline:none}
+header,nav,footer{position:fixed;display:flex;align-items:center}
+header,nav{top:max(3vh,env(safe-area-inset-top));height:44px;text-shadow:0 1px 6px #254047}
+header{left:4vw;font-size:26px;letter-spacing:.2em;pointer-events:none}
+small{font-size:14px;margin-left:14px;opacity:.82}
+nav{right:3vw}
+button{border:0;background:none;color:inherit;letter-spacing:.12em;font:inherit;text-shadow:inherit;padding:0 12px;min-width:44px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:hover,button[aria-pressed=true]{color:#ffdfa1}
+button:disabled{opacity:.38;cursor:default}
+footer{bottom:max(3vh,env(safe-area-inset-bottom));height:44px;left:50%;transform:translateX(-50%);letter-spacing:.16em;white-space:nowrap;text-shadow:0 1px 8px #183336;pointer-events:none}
+footer button{pointer-events:auto;margin-left:14px;font-size:14px}
+footer.passed{color:#ffe0a0;font-size:20px}
+@media(max-width:560px),(max-height:580px){
+header,nav{top:max(4px,env(safe-area-inset-top))}
+header{font-size:20px}small{font-size:13px;margin-left:6px}
+button{padding:0 6px;font-size:13px}nav{right:2vw}
+footer.passed{font-size:min(4.7vw,17px)}
+footer{bottom:max(4px,env(safe-area-inset-bottom));font-size:14px}
+}
+#grip{position:fixed;pointer-events:none;transform-origin:center;height:0;color:#fff5cd;filter:drop-shadow(0 0 3px #324745)}
+#grip::before,#grip::after{content:"";position:absolute;width:7px;height:7px;top:-5px;border:solid currentColor;border-width:2px 2px 0 0}
+#grip::before{left:-5px;transform:rotate(-135deg)}
+#grip::after{right:-5px;transform:rotate(45deg)}
+#grip[data-turn="1"]::before,#grip[data-turn="-1"]::after{opacity:.18}
+header a{pointer-events:auto;text-decoration:none;color:inherit;line-height:44px}
+#rise{position:fixed;pointer-events:none;transform:translate(-50%,-50%);width:22px;height:clamp(48px,10vh,86px);color:#fff0bd;filter:drop-shadow(0 1px 4px #213d45)}
+#rise::before,#rise::after{position:absolute;content:"";left:50%}
+#rise::before{inset:6px auto 0 50%;width:2px;background:linear-gradient(currentColor,transparent)}
+#rise::after{width:10px;height:10px;top:5px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateX(-45%) rotate(-45deg)}
+@media(prefers-reduced-motion:no-preference){
+ #rise{animation:lift 2s ease-in-out infinite}
+ @keyframes lift{0%,100%{translate:0 7px;opacity:.78}60%{translate:0 -9px;opacity:1}}
+}
+</style>
+<canvas tabindex="0" aria-label="拖动玻璃的角，补齐四瓣白光。键盘 Q 或 E 拧角，数字键 1 到 4 选角。"></canvas>
+<div id="rise" hidden aria-hidden="true"></div>
+<div id="grip" hidden aria-hidden="true"></div>
+<header><a href="../index.html#menu" aria-label="返回选关">隙光</a><small>初遇</small></header>
+<nav><button id="music" aria-label="音乐" aria-pressed="false">♫</button><button id="undo" disabled>撤销</button><button id="reset">重看</button></nav>
+<footer><span role="status"></span><button hidden id="next">第一关　↗</button></footer>
+<audio src="../light.m4a" loop preload="none"></audio>
+<script src="../three.js"></script><script src="body.js"></script><script src="light.js"></script><script src="play.js"></script>
+</html>

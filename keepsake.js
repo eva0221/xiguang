@@ -3,6 +3,7 @@
  const prefix='xiguang:'
  function read(key){try{return localStorage.getItem(prefix+key)}catch{return null}}
  function save(key,value){try{localStorage.setItem(prefix+key,value)}catch{}}
+ save('visited','1')
  const footer=document.querySelector('footer')
  if(footer){
   const key='won:'+level
@@ -17,7 +18,7 @@
  }else{
   function refresh(){
    for(const link of document.querySelectorAll('main a')){
-    const id=Number(link.pathname.split('/').at(-2))||Number(link.search.slice(1))
+    const id=link.classList.contains('intro')?'first':Number(link.pathname.split('/').at(-2))||Number(link.search.slice(1))
     const won=read('won:'+id)==='1'
     link.classList.toggle('won',won)
     link.title=won?'已通关':''
