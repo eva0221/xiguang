@@ -58,7 +58,7 @@ function sync(){
   center.clone().applyMatrix4(o.matrixWorld).toArray(frames,12*i)
   frames[12*i+3]=o.userData.tip??-1
   y.clone().applyQuaternion(q).toArray(bores,i*6)
-  if(combined)z.clone().applyQuaternion(q).toArray(cutZ,i*3)
+  z.clone().applyQuaternion(q).toArray(cutZ,i*3)
   o.parent.getWorldPosition(V()).toArray(bores,i*6+3)
   n.toArray(frames,12*i+4)
   u.toArray(frames,12*i+8)
@@ -66,12 +66,12 @@ function sync(){
 }
 function view(){
  const w=innerWidth,h=innerHeight
- // Keep the original paper drag scale while looking down more steeply.
- scale=Math.min(w/6.9,h/(11.5-3.7*Math.pow(Math.sin(folding ? .58 : pitch),5)))
- centerX=w*.5;centerY=folding?h*.5-(combined?3.2:3.52)*scale:h*.51-2.55*Math.cos(pitch)*scale
+ const gap=sheetDepth*Math.cos(pitch)
+ scale=Math.min(w/6.9,h/(7.65+gap))
+ centerX=w*.5;centerY=h*.5-.5*gap*scale
  // Keep all four tips inside the glass half even when a vertex points straight up.
- glassScale=folding?Math.min(scale,(h*.25-10)/3.2):scale
- glassY=folding?Math.max(centerY,h*.25):centerY
+ glassScale=scale
+ glassY=centerY
  camera.quaternion.setFromEuler(new T.Euler(-pitch,yaw,0,'YXZ'))
  camera.position.set(0,0,16).applyQuaternion(camera.quaternion)
  camera.left=-centerX/glassScale;camera.right=(w-centerX)/glassScale

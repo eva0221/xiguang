@@ -1,15 +1,15 @@
 'use strict'
-let hintUsed=false,opening;const preview=$('#preview'),hint=$('#hint')
+let opening;const preview=$('#preview'),hint=$('#hint')
 const sideLimit=1.14,commitAt=.32,guide=$('#grip')
-const start=[.38,.58],moves=[],touches=new Map(),statusLine=$('[role=status]')
+const sheetDepth=level===2?10.5:13.15,paperPitch=Math.asin(.9)
+const start=[0,paperPitch],moves=[],touches=new Map(),statusLine=$('[role=status]')
 let [yaw,pitch]=start,fold=.52,drag=null,motion=null,flight=null,selected=0
-let dirty=true,changed=true,solved=false,check=true,previous=null,unfold=null
+let dirty=true,changed=true,solved=false,check=true,previous=null
 const pages=[0,0],paperMoves=[]
 let folding=false,combined=false,pageIndex=0
 let beam=false,imprint=false,exposure=null,printDirty=false
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let glintStart=null,glint=0
-const sheetDepth=10.5,combinedDepth=13.15,paperPitch=Math.asin(.9)
 function paperAngle(i,angle){
  pages[i]=T.MathUtils.clamp(angle,0,1.13)
  // Give a narrow valid band a few extra pixels of travel on either side.
@@ -39,7 +39,7 @@ function message(){
  cue.hidden=true
  $('#home').disabled=!!drag||!!motion||solved
  guide.hidden=drag?.i==null
- const passed=!(beam&&drag)&&solved&&!check&&!motion&&drag?.page==null&&drag?.i==null&&!drag?.center
+ const passed=!(beam&&drag)&&solved&&!check&&!motion&&!drag?.sheet&&drag?.page==null&&drag?.i==null&&!drag?.center
  statusLine.parentElement.classList.toggle('passed',passed)
 
  $('#undo').disabled=!(folding?paperMoves:moves).length
@@ -90,6 +90,9 @@ function message(){
  statusLine.textContent=drag?.i!=null?'沿 '+drag.guide+' 拧转　·　拖回可取消':
  drag?.center?'滑向一条边选角':
  flight?(flight.p+flight.dp>sideLimit?'镜头移向正上方　·　上下两层将重合':'镜头回到侧面'):
+ drag?.sheet?'上下拖动，观察白光的弧度':
+ aligned&&fold>0?(top?'回到侧面，观察纸上的白光':'上下拖动彩影，让白光成圆'):
+ Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'拖上方空白转动玻璃，观察纸上的白光':
  top?'正上方　·　上下两层重合，拖角试转':
  moves.length?'让上下两层的弧形开口对齐':'拧动玻璃角，补全白色光环'
 }
@@ -130,7 +133,7 @@ function reset(){
  if(drag)return
  orient(...opening)
  exposure=bands=null;printDirty=false
- motion=flight=unfold=previous=null;solved=false;fold=.52
+ motion=flight=previous=null;solved=false;fold=.52
  for(const o of corner){o.quaternion.identity();o.position.set(0,0,0)}
  if(folding){
   paperMoves.length=0;selected=pageIndex=0
@@ -183,6 +186,7 @@ function undo(){
  if(!motion&&!drag&&moves.length){
   const [i,d,kind]=moves.pop()
   if(kind==='spin')orient(i,d)
+  else if(kind==='sheet')setFold(i)
   else settle(i,0,-d,true)
  }
 }
@@ -191,7 +195,8 @@ $('#reset').onclick=reset
 $('#sun').onclick=sunlight
 function release(){
  if(!drag)return
- if(drag.page!=null){paperAngle(drag.page,drag.initial);check=true}
+ if(drag.sheet)setFold(drag.initial)
+ else if(drag.page!=null){paperAngle(drag.page,drag.initial);check=true}
  else if(drag.spin){orient(...drag.spin);check=true}
  else if(drag.u){rotate(drag.i,1,-drag.u);changed=true}
  drag=null;changed=true;message()
@@ -201,7 +206,7 @@ function grip(i,e){
  selected=drag.i=i
  drag.x=e.clientX;drag.y=e.clientY
  drag.center=false
- drag.span=Math.max(100,scale*1.62)
+ drag.span=Math.max(100,gestureScale()*1.62)
  const angle=Math.atan2(drag.tangent.y,drag.tangent.x)
  guide.dataset.turn=0
  Object.assign(guide.style,{left:e.clientX+'px',top:e.clientY+'px',width:2*commitAt*drag.span+'px',transform:'translateX(-50%) rotate('+angle+'rad)'})
@@ -209,34 +214,46 @@ function grip(i,e){
  drag.guide=['↔','↖ ↘','↕','↙ ↗'][(a+4)%4]
  changed=true;message()
 }
+function setFold(v){
+ fold=T.MathUtils.clamp(v,0,.72)
+ changed=true;check=!drag
+}
+function finishFold(initial){
+ if(initial!==fold)moves.push([initial,0,'sheet'])
+ changed=check=true
+}
 // Back-project the pointer onto the folded receiver, then trace toward the
 // sun through the uncut hull. This keeps the white gap part of the grab area.
 function beamTarget(e){
- if(e.shiftKey)return 'glass'
+ if(e.shiftKey||!folding&&pitch>sideLimit)return 'glass'
  if(!cue.hidden){
   const r=cue.getBoundingClientRect()
   if(Math.abs(e.clientX-r.x-r.width/2)<26&&Math.abs(e.clientY-r.y-r.height/2)<36)return Number(cue.dataset.side)
  }
  const x=(e.clientX-centerX)/scale,side=x<0?0:1
- const h=(combined?combinedDepth:sheetDepth)-Math.abs(x)*Math.tan(pages[side])
+ const h=sheetDepth-Math.abs(x)*Math.tan(folding?pages[side]:fold)
  const depth=((e.clientY-centerY)/scale-h*Math.cos(pitch))/Math.sin(pitch)
  const inv=object.quaternion.clone().invert()
  const ray=new T.Ray(V(x,-4,depth).applyQuaternion(inv),y.clone().applyQuaternion(inv))
  for(let i=0;i<4;i++){
   if(ray.intersectTriangle(points[i],points[(i+1)%4],points[(i+2)%4],false,V()))return side
  }
- return e.clientY<glassY+glassScale*3.15?'glass':null
+ return !folding||e.clientY<glassY+glassScale*3.15?'glass':null
 }
 canvas.onpointerdown=e=>{
- if(motion||e.button!==0||touches.size>=2)return
- if(drag?.page!=null)return
- const target=folding?beamTarget(e):null
+ if(motion||flight||e.button!==0||touches.size>=2)return
+ if(drag?.sheet||drag?.page!=null)return
+ const target=beamTarget(e)
  if(folding&&target===null&&!touches.size)return
- flight=null
  canvas.setPointerCapture(e.pointerId)
  touches.set(e.pointerId,e)
  release()
- if(folding&&touches.size===1&&typeof target==='number'){
+ // A visible glass tip takes priority if the two silhouettes overlap.
+ if(touches.size===1&&typeof target==='number'&&(folding||pick(e.clientX,e.clientY,V())===null)){
+  if(!folding){
+   drag={sheet:true,initial:fold,y:e.clientY}
+   message();return
+  }
   pageIndex=target
   drag={page:pageIndex,initial:pages[pageIndex],y:e.clientY}
   message();return
@@ -248,17 +265,21 @@ canvas.onpointerdown=e=>{
  else message()
 }
 canvas.onpointermove=e=>{
- if(folding&&!drag&&e.pointerType==='mouse'){
+ if(!drag&&e.pointerType==='mouse'){
   const target=beamTarget(e)
   canvas.style.cursor=target===null?'default':target==='glass'?'grab':'ns-resize'
  }
  const last=touches.get(e.pointerId)
  if(!drag||!last||!acceptsMove(e,last))return
  touches.set(e.pointerId,e)
+ if(drag.sheet){
+  setFold(drag.initial+(drag.y-e.clientY)/Math.max(105,scale*1.8))
+  return
+ }
  if(drag.page!=null){
   if(beam&&!drag.moved&&Math.abs(drag.y-e.clientY)<4)return
   drag.moved=true
-  paperAngle(drag.page,drag.initial+(drag.y-e.clientY)/Math.max(115,scale*2.25))
+  paperAngle(drag.page,drag.initial+(drag.y-e.clientY)/Math.max(115,gestureScale()*2.25))
   if(level===2&&aligned){
    const dz=.94*b*(Math.sin(pitch)-Math.cos(pitch)*Math.tan(pages[drag.page]))
    statusLine.textContent=(drag.page?'右页':'左页')+'　'+(Math.abs(dz)<.16?'已平':dz>0?'↑':'↓')
@@ -290,6 +311,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerup=e=>{
  if(!touches.delete(e.pointerId)||touches.size||!drag)return
+ if(drag.sheet){finishFold(drag.initial);drag=null;message();return}
  if(drag.page!=null){
   if(pages[drag.page]!==drag.initial)paperMoves.push([drag.page,drag.initial])
   drag=null;changed=check=true;message();return
@@ -307,7 +329,7 @@ canvas.onlostpointercapture=e=>{if(touches.has(e.pointerId))cancel()}
 addEventListener('blur',cancel)
 canvas.onwheel=e=>{
  if(e.metaKey||e.ctrlKey||drag)return
- if(motion||folding&&beamTarget(e)!=='glass')return
+ if(motion||beamTarget(e)!=='glass')return
  e.preventDefault();spin(-e.deltaX*.005,-e.deltaY*.005,'wheel')
 }
 addEventListener('keydown',e=>{
@@ -316,6 +338,11 @@ addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||drag||motion||e.target.tagName==='BUTTON'&&e.key===' ')return
  const k=e.key.toLowerCase()
  if(k===' '){e.preventDefault();sunlight()}
+ if(!folding&&(k==='pageup'||k==='pagedown')){
+  e.preventDefault()
+  const before=fold
+  setFold(fold+(k==='pageup'?.06:-.06));finishFold(before)
+ }
  if(k==='z')undo()
  if(k==='h')reset()
  if((!folding||e.shiftKey)&&k.startsWith('arrow')){
@@ -340,7 +367,6 @@ addEventListener('keydown',e=>{
  if(k==='q'||k==='e')settle(selected,0,k==='e'?1:-1)
 })
 function tick(t){
- if(lesson&&demonstrate(t)){return}
  if(flight&&t>=flight.time){
   const f=flight,x=T.MathUtils.smoothstep(t-f.time,0,1080)
   pose(f.a+f.da*x,f.p+f.dp*x)
@@ -363,10 +389,8 @@ function tick(t){
     if(level===2)aligned=openPaths()===384
     solved=beam?levelBeam():imprint?!!exposure&&crossed():combined?circlesAligned():shadowAligned()
    }else{
-    const done=openPaths()===384
-    if(done!==solved){
-     solved=done;unfold={from:fold,to:done?0:.52,time:t}
-    }
+    aligned=openPaths()===384
+    solved=aligned&&fold===0
    }
    if(solved&&!wasSolved&&!reducedMotion.matches)glintStart=t
    message()
@@ -379,13 +403,7 @@ function tick(t){
   }
   dirty=true
  }
- if(unfold){
-  const x=T.MathUtils.smoothstep(t-unfold.time,0,1350)
-  fold=unfold.from+(unfold.to-unfold.from)*x
-  if(x===1){unfold=null;message()}
-  samples=0
- }
- const moving=motion||unfold||drag||flight
+ const moving=motion||drag||flight
  if(!samples||(!moving&&(samples<quality.profile.passes||resolution!==quality.profile.still))){
   light(moving);dirty=dirty||samples===1||samples===quality.profile.passes
  }

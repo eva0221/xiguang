@@ -1,12 +1,11 @@
 'use strict'
-let hintUsed=false,opening;const preview=$('#preview'),hint=$('#hint')
-const pitch=Math.asin(.9),commitAt=.32,guide=$('#grip')
+let opening;const preview=$('#preview'),hint=$('#hint')
+const pitch=.85,commitAt=.32,guide=$('#grip')
 const touches=new Map(),moves=[],statusLine=$('[role=status]')
 let drag=null,motion=null,selected=0,changed=true
 
 let passed=false,flashAt=null,spots=[]
-const near=4.2,far=focalDepth
-const paperY=()=>centerY+(distance-far)*scale*.045
+const near=7,far=11.15
 const depth=$('#depth')
 function focus(v){
  distance=T.MathUtils.clamp(v,near,far)
@@ -56,7 +55,7 @@ function stopSpin(before,source){
 
 function reset(){
  if(drag)return
- passed=false;spots=[];focus(5.2);flashAt=null
+ passed=false;spots=[];focus(near);flashAt=null
  motion=null;selected=0;moves.length=0
  for(const o of corner){o.quaternion.identity();o.position.set(0,0,0)}
  rotate(0,-1,1);rotate(2,-1,1)
@@ -96,7 +95,7 @@ function grip(i,e){
  selected=drag.i=i
  drag.x=e.clientX;drag.y=e.clientY
  drag.center=false
- drag.span=Math.max(100,scale*1.62)
+ drag.span=Math.max(100,gestureScale()*1.62)
  const angle=Math.atan2(drag.tangent.y,drag.tangent.x)
  guide.dataset.turn=0
  Object.assign(guide.style,{left:e.clientX+'px',top:e.clientY+'px',width:2*commitAt*drag.span+'px',transform:'translateX(-50%) rotate('+angle+'rad)'})
@@ -122,7 +121,7 @@ depth.onpointerdown=canvas.onpointerdown=e=>{
   drag.rail=true
   if(e.pointerType!=='touch')slide(e.clientY)
  }else if(hit===null&&touches.size===1&&!e.shiftKey&&
-    Math.abs(e.clientX-centerX)+Math.abs(e.clientY-paperY()-far*Math.cos(pitch)*scale)/.9<2.68*scale){
+    onPaper(e)){
   drag.paper=distance
  }else if(hit===null)drag.spin=[object.rotation.x,object.rotation.y]
  if(typeof hit==='number')grip(hit,e)
@@ -135,7 +134,7 @@ canvas.onpointermove=e=>{
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(drag.paper!=null){
   if(drag.rail)return slide(e.clientY)
-  focus(drag.paper+dy*(far-near)/Math.min(140,scale*1.8))
+  focus(drag.paper+dy*(far-near)/Math.min(140,gestureScale()*1.8))
   return
  }
  if(drag.center){
@@ -210,7 +209,6 @@ addEventListener('keydown',e=>{
  if(k==='q'||k==='e')settle(selected,0,k==='e'?1:-1)
 })
 function tick(t){
- if(lesson&&demonstrate(t)){return}
  if(motion){
   const m=motion,x=T.MathUtils.smoothstep(t-m.time,0,m.duration)
   const u=m.d?m.u+(m.d-m.u)*x:m.u*(1-T.MathUtils.clamp((t-m.time)/m.duration,0,1))**3
@@ -233,5 +231,5 @@ function tick(t){
   if(u===1)flashAt=null
  }
 }
-addEventListener('resize',()=>{view();changed=true})
-view();startGame()
+addEventListener('resize',()=>{lensView();changed=true})
+lensView();startGame()

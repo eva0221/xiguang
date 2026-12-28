@@ -12,7 +12,7 @@ bool seal=false;
 uniform vec3 cutZ[16];
 uniform vec2 slopes;
 float slope(float x){return x<0.?slopes.x:slopes.y;}
-uniform float height;
+uniform float height,boreScale;
 const vec3 sun=vec3(0,-1,0),S=vec3(1,0,0),T=vec3(0,0,1);
 const float span=11.;
 uniform int held;
@@ -70,7 +70,7 @@ bool slab(vec3 p,vec3 d,bool inside,out float t,out vec3 normal,int id){
  vec3 axis=bore[id*2],q=m*p+frame[3*id].xyz-bore[id*2+1],v=m*d;
  // Each drill is fixed in the original piece coordinates. A turn
  // carries its two covectors (including the wall normals) with it.
- vec3 bx=paired?cross(axis,cutZ[id]):vec3(0);
+ vec3 bx=cross(axis,cutZ[id]);
  if(printing){
   // Subtract both halves of a bent slit in the rotating pane's rest frame.
   for(int h=0;h<2;h++){
@@ -99,10 +99,13 @@ bool slab(vec3 p,vec3 d,bool inside,out float t,out vec3 normal,int id){
    U=bx;
    W=.9*cutZ[id]-(side<0.?-.30:.63)*bx;
    u=vec3(dot(q,U)-side*.68,dot(q,W)+.16,0);
-   w=vec3(dot(v,U),dot(v,W),0);
   }else{
-   u=q-axis*dot(q,axis);w=v-axis*dot(v,axis);
+   // Fixed elliptical cut in the pane's own coordinates, independent of the camera.
+   U=bx;
+   W=boreScale*cutZ[id];
+   u=vec3(dot(q,U),dot(q,W),0);
   }
+  w=vec3(dot(v,U),dot(v,W),0);
   vec2 outer=roots(u,w,paired?.68:1.22),inner=roots(u,w,paired?.37:.71);
   for(int k=0;k<2;k++){
    if(k==1&&inner.x>=inner.y)break;
@@ -112,11 +115,11 @@ bool slab(vec3 p,vec3 d,bool inside,out float t,out vec3 normal,int id){
    if(inside){
     if(start>.00005&&start<hi){
      vec3 r=u+w*start;
-     hi=start;b=(k==0?-1.:1.)*((paired?r.x*U+r.y*W:r)*m);
+     hi=start;b=(k==0?-1.:1.)*((r.x*U+r.y*W)*m);
     }
    }else if(start<=max(0.,lo)&&end>max(0.,lo)){
     vec3 r=u+w*end;
-    lo=end;a=(k==0&&inner.x<inner.y?1.:-1.)*((paired?r.x*U+r.y*W:r)*m);
+    lo=end;a=(k==0&&inner.x<inner.y?1.:-1.)*((r.x*U+r.y*W)*m);
    }
   }
  }
@@ -222,7 +225,7 @@ float traceAt(vec2 xz){return texture(negative,xz/5.+.5).r;}
 `
 const observe=optics+printUniforms+`
 uniform vec3 viewport,glassView;
-uniform mat3 eye,paperEye;
+uniform mat3 eye;
 uniform sampler2D photons;
 uniform bool folding;
 uniform float glint;
@@ -285,8 +288,8 @@ vec3 outside(vec3 p,vec3 d){
 }
 // In chapter four the paper stays in its reading view while the glass is inspected.
 vec3 background(vec2 xy){
- vec3 p=paperEye*vec3(xy,10.);
- return paper(p-floorT(p,-paperEye[2])*paperEye[2],true)+haze();
+ vec3 p=eye*vec3(xy,10.);
+ return paper(p-floorT(p,-eye[2])*eye[2],true)+haze();
 }
 vec3 observeRay(vec2 xy,vec2 bg){
  vec3 p=eye*vec3(xy,printing?3.3:10.);
@@ -347,7 +350,7 @@ out vec4 pixel;
 void main(){
  float angle=gl_FragCoord.x*6.2831853/128.;
  float r=.80+.16*floor(gl_FragCoord.y);
- vec3 p=vec3(cos(angle)*r,4.,sin(angle)*r),n;
+ vec3 p=vec3(cos(angle)*r,4.,sin(angle)*r/boreScale),n;
  float t=floorT(p,sun);
  pixel=vec4(first(p,sun,t,n)<0?1.:0.);
 }`)
@@ -487,12 +490,13 @@ function use(p){
   gl.uniform1i(loc(p,'negative'),1)
   gl.uniform2f(loc(p,'stretch'),exposure?exposure[0]/Math.cos(pages[0]):0,exposure?exposure[1]/Math.cos(pages[1]):0)
  }
- if(combined)gl.uniform3fv(loc(p,'cutZ'),cutZ)
+ gl.uniform3fv(loc(p,'cutZ'),cutZ)
+ gl.uniform1f(loc(p,'boreScale'),folding?1:Math.sin(start[1]))
  gl.uniform1i(loc(p,'held'),drag?.i??-1)
  gl.uniform4fv(loc(p,'frame'),frames)
  gl.uniform3fv(loc(p,'bore'),bores)
- gl.uniform1f(loc(p,'height'),combined?combinedDepth:folding?sheetDepth:5.5)
- gl.uniform2f(loc(p,'slopes'),folding?Math.tan(pages[0]):fold,folding?Math.tan(pages[1]):fold)
+ gl.uniform1f(loc(p,'height'),sheetDepth)
+ gl.uniform2f(loc(p,'slopes'),Math.tan(folding?pages[0]:fold),Math.tan(folding?pages[1]:fold))
 }
 function openPaths(){return probeCount(probe,3)}
 function circlesAligned(){return probeCount(circles,4)>=485}
@@ -545,8 +549,6 @@ function draw(){
  gl.uniform3f(loc(display,'glassView'),centerX*ratio,h-glassY*ratio,glassScale*ratio)
  const eye=new T.Matrix3().setFromMatrix4(camera.matrixWorld)
  gl.uniformMatrix3fv(loc(display,'eye'),false,eye.elements)
- if(imprint)eye.setFromMatrix4(new T.Matrix4().makeRotationX(-paperPitch))
- gl.uniformMatrix3fv(loc(display,'paperEye'),false,eye.elements)
  gl.uniform1f(loc(display,'samples'),samples)
 
  gl.drawArrays(gl.TRIANGLES,0,3)

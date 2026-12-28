@@ -63,6 +63,7 @@ const quality=(()=>{
   due=(t-due<period?due:t)+period
   work=false
   tick(t)
+  if(work&&canvas.style.visibility==='hidden')canvas.style.visibility=''
   if(work)fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
   resume()
  }

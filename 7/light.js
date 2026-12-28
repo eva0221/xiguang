@@ -214,10 +214,11 @@ const screen=`void main(){
  gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);
 }`
 const observe=optics+`
-uniform vec3 viewport,glassView;
-uniform mat3 eye,paperEye;
+uniform vec3 viewport;
+uniform mat3 eye;
 uniform sampler2D photons;
 uniform int taps;
+uniform bool receiverOnly;
 uniform float samples,flash;
 uniform bool isolate;
 out vec4 pixel;
@@ -279,16 +280,16 @@ vec3 outside(vec3 p,vec3 d){
 }
 
 vec3 background(vec2 xy){
- vec3 p=paperEye*vec3(xy,10.)+vec3(0.,focalDepth-height,0.);
- return paper(p-floorT(p,-paperEye[2])*paperEye[2],true)+haze();
+ vec3 p=eye*vec3(xy,10.);
+ return paper(p-floorT(p,-eye[2])*eye[2],true)+haze();
 }
-vec3 observeRay(vec2 xy,vec2 bg){
+vec3 observeRay(vec2 xy){
  vec3 p=eye*vec3(xy,3.3);
  vec3 d=-eye[2],E=vec3(1),sum=vec3(0);
  for(int j=0;j<6;j++){
   float t=floorT(p,d);
   vec3 n;int id=first(p,d,t,n);
-  if(j==0&&id<0)return background(bg);
+  if(j==0&&id<0)return background(xy);
   if(id<0)return sum+E*outside(p,d);
   if(held>=0&&int(frame[id*3].w)==held)E*=.48;
   p+=d*t;
@@ -300,17 +301,16 @@ vec3 observeRay(vec2 xy,vec2 bg){
  return sum;
 }
 void main(){
- vec2 xy=(gl_FragCoord.xy-glassView.xy)/glassView.z;
- vec2 bg=(gl_FragCoord.xy-viewport.xy)/viewport.z;
+ vec2 xy=(gl_FragCoord.xy-viewport.xy)/viewport.z;
  vec3 c=vec3(0);
- if(dot(xy,xy)<10.1){
+ if(!receiverOnly&&dot(xy,xy)<10.1){
   vec2 d=taps==1?vec2(0):taps==2?vec2(.25):vec2(.25,.50);
   for(int i=0;i<4;i++){
-   c+=observeRay(xy+d/glassView.z,bg+d/viewport.z)/float(taps);
+   c+=observeRay(xy+d/viewport.z)/float(taps);
    if(i+1>=taps)break;
    d=taps==2?-d:vec2(-d.y,d.x);
   }
- }else c=background(bg);
+ }else c=background(xy);
  // Photographic shoulder, followed by a display transfer.
  c=1.-exp(-c*1.65);
  pixel=vec4(pow(c,vec3(.5)),1.);
@@ -416,7 +416,7 @@ function light(moving,previewGrid=0){
  gl.generateMipmap(gl.TEXTURE_2D)
  samples++
 }
-function draw(flash=0){
+function draw(flash=0,receiverOnly=false){
  quality.submit()
  const ratio=quality.ratio
  const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
@@ -425,11 +425,10 @@ function draw(flash=0){
  gl.viewport(0,0,w,h)
  use(display)
  gl.uniform1i(loc(display,'taps'),quality.profile.aa)
- gl.uniform3f(loc(display,'viewport'),centerX*ratio,h-paperY()*ratio,scale*ratio)
- gl.uniform3f(loc(display,'glassView'),centerX*ratio,h-glassY*ratio,glassScale*ratio)
+ gl.uniform1i(loc(display,'receiverOnly'),receiverOnly)
+ gl.uniform3f(loc(display,'viewport'),centerX*ratio,h-centerY*ratio,scale*ratio)
  const eye=new T.Matrix3().setFromMatrix4(camera.matrixWorld)
  gl.uniformMatrix3fv(loc(display,'eye'),false,eye.elements)
- gl.uniformMatrix3fv(loc(display,'paperEye'),false,eye.elements)
  gl.uniform1f(loc(display,'samples'),samples)
  gl.uniform1f(loc(display,'flash'),flash)
  gl.uniform1i(loc(display,'isolate'),drag?.i!=null||!!motion)

@@ -1,11 +1,10 @@
 'use strict'
-const pitch=1.225,roll=-Math.atan(Math.cos(pitch)*(goalDepths[1]-goalDepths[0])/(2*offset)),commitAt=.32,guide=$('#grip')
+const pitch=1.08,roll=-Math.atan(Math.cos(pitch)*(goalDepths[1]-goalDepths[0])/(2*offset)),commitAt=.32,guide=$('#grip')
 const touches=new Map(),moves=[],statusLine=$('[role=status]')
 let drag=null,motion=null,selected=0,changed=true
 
 let passed=false,flashAt=null,loops=[]
 const near=6.8,far=11.2
-const paperY=()=>centerY+5.73*scale+(distance-focalDepth)*scale*.045
 const rails=[...document.querySelectorAll('.depth')]
 let sheet,slope=0
 function focus(values){
@@ -114,12 +113,9 @@ function showGoal(){
  // Capture only the solved light, before scrambling. Never reveal the corner or rail positions.
  focus(goalDepths);sync()
  for(let i=0;i<Math.min(quality.profile.passes,6);i++)light(false,quality.previewGrid)
- draw()
- const ratio=canvas.width/innerWidth
- const y=paperY()*ratio
- reference.width=Math.round(6.6*scale*ratio)
- reference.height=Math.round(4.6*scale*ratio)
- reference.getContext('2d').drawImage(canvas,(reference.width-canvas.width)/2,reference.height/2-y)
+ draw(0,true)
+ captureGoal(reference,distance,4.6)
+
 }
 let hintStep=0
 const clues=['只看两端的弧光，哪一段还没弯起来？','拖空白转动玻璃，试着让两端的弧向内弯。','按住一个角，看它照亮哪一段。让缺口两端接上。','分别滑动两侧，观察交点和两端能否齐平。']
@@ -143,7 +139,7 @@ function grip(i,e){
  selected=drag.i=i
  drag.x=e.clientX;drag.y=e.clientY
  drag.center=false
- drag.span=Math.max(100,scale*1.62)
+ drag.span=Math.max(100,gestureScale()*1.62)
  const angle=Math.atan2(drag.tangent.y,drag.tangent.x)
  guide.dataset.turn=0
  Object.assign(guide.style,{left:e.clientX+'px',top:e.clientY+'px',width:2*commitAt*drag.span+'px',transform:'translateX(-50%) rotate('+angle+'rad)'})
@@ -155,12 +151,6 @@ function grip(i,e){
 function slide(y){
  const {top,height}=rails[drag.rail].firstElementChild.getBoundingClientRect()
  focus(drag.paper.map((v,i)=>i===drag.rail?near+(far-near)*(y-top)/height:v))
-}
-function onPaper(e){
- const x=(e.clientX-centerX)/scale,y=(e.clientY-paperY())/scale
- const u=x*Math.cos(roll)+y*Math.sin(roll)
- const v=y*Math.cos(roll)-x*Math.sin(roll)
- return Math.abs(u)+Math.abs(v-Math.cos(pitch)*slope*u)/Math.sin(pitch)<2.68
 }
 canvas.onpointerdown=e=>{
  if(motion||e.button!==0||touches.size>=2)return
@@ -189,7 +179,7 @@ canvas.onpointermove=e=>{
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(drag.paper!=null){
   if(drag.rail!=null)return slide(e.clientY)
-  shiftPaper(drag.paper,dy*(far-near)/Math.min(140,scale*1.8))
+  shiftPaper(drag.paper,dy*(far-near)/Math.min(140,gestureScale()*1.8))
   return
  }
  if(drag.center){
@@ -267,7 +257,6 @@ addEventListener('keydown',e=>{
  if(k==='q'||k==='e')settle(selected,0,k==='e'?1:-1)
 })
 function tick(t){
- if(lesson&&demonstrate(t)){return}
  if(motion){
   const m=motion,x=T.MathUtils.smoothstep(t-m.time,0,m.duration)
   const u=m.d?m.u+(m.d-m.u)*x:m.u*(1-T.MathUtils.clamp((t-m.time)/m.duration,0,1))**3
@@ -290,5 +279,5 @@ function tick(t){
   if(u===1)flashAt=null
  }
 }
-addEventListener('resize',()=>{view();changed=true})
-view();showGoal();shuffle();$('#reset').onclick=beginLesson;beginLesson();quality.resume()
+addEventListener('resize',()=>{lensView();changed=true})
+lensView();showGoal();shuffle();quality.resume()

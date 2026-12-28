@@ -54,7 +54,7 @@ dialog button{font:16px 'Songti SC',serif;letter-spacing:.25em;padding:12px 18px
 #hint button{font-size:15px;padding:10px 14px;letter-spacing:.1em}
 #hint button[value=align]{color:#875e29}
 </style><link rel="stylesheet" href="../keepsake.css"><link rel="stylesheet" href="../game.css?v=gl1">
-<canvas tabindex="0" aria-label="玻璃四面体。拖空白转动玻璃，直接拖动角块拧转。数字 1 到 4 选角，Q、E 拧角，空格沿光看，Z 撤销。"></canvas>
+<canvas tabindex="0" aria-label="玻璃四面体。拖空白转动玻璃，直接拖动角块拧转。数字 1 到 4 选角，Q、E 拧角，上下拖彩影或用 PageUp、PageDown 折纸，空格沿光看，Z 撤销。"></canvas>
 <div id="grip" hidden aria-hidden="true"></div>
 <div id="cue" hidden aria-hidden="true"><svg width="26" height="36" viewBox="0 0 26 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l7-7 7 7M13 7v22"/></svg></div>
 <header>光落成形<small>一　折页</small></header>
@@ -66,11 +66,10 @@ dialog button{font:16px 'Songti SC',serif;letter-spacing:.25em;padding:12px 18px
 </dialog>
 <footer><span role="status" aria-atomic="true"></span></footer>
 <dialog id="hint" aria-labelledby="hintTitle" aria-describedby="hintText">
- <h1 id="hintTitle">扶正玻璃</h1>
- <p id="hintText">让整块玻璃对准光源，保留当前角块与纸面。<br>每局一次，撤销或重来不返还。</p>
+ <h1 id="hintTitle">提示</h1>
+ <p id="hintText"></p>
  <form method="dialog">
   <button autofocus>继续探索</button>
-  <button value="align">使用一次</button>
  </form>
 </dialog>
 <link rel="stylesheet" href="../quality.css"><script src="../quality.js"></script><script src="../three.js"></script><script src="body.js"></script><script src="../studio.js"></script><script src="light.js?v=dusk1"></script><script src="../common.js?v=gl1"></script><script src="../keepsake.js"></script><script src="play.js?v=words1"></script>

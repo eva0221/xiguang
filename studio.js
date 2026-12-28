@@ -13,10 +13,9 @@ vec3 sunlight(float r){
 vec3 focusLight(float r){
  return sunlight(r)*(.18+.82*exp(-.29*r));
 }
-// Column of lit haze above the glass, as in the prologue. Work in glass
-// coordinates even when the paper is framed independently.
+// The haze shares the fixed scene frame.
 vec3 haze(){
- vec2 xy=(gl_FragCoord.xy-glassView.xy)/glassView.z;
+ vec2 xy=(gl_FragCoord.xy-viewport.xy)/viewport.z;
  float c=length(eye[2].xz);
  float z0=(3.25*c-xy.y)/max(.05,eye[2].y);
  float column=exp(-xy.x*xy.x*.16)*(1.-tanh(.46*z0))*.5;

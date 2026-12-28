@@ -83,14 +83,13 @@ quality.start(async()=>{
  document.addEventListener('visibilitychange',cover)
 })
 const pitch=Math.asin(.9),drag=null,motion=null,slope=0
-const paperY=()=>glassY-1.25*scale
 function cover(){
  if(document.hidden||typeof gl==="undefined")return
- view()
+ camera.quaternion.setFromEuler(new T.Euler(-pitch,0,0,'YXZ'));camera.updateMatrixWorld()
  const portrait=matchMedia('(max-width:740px) and (orientation:portrait)').matches
  centerX=innerWidth*(portrait ? .5:.26)
- glassY=innerHeight*(portrait ? .14:.31)
- scale=glassScale=Math.min(innerWidth*(portrait ? .121:.076),innerHeight*(portrait ? .047:.088))
+ centerY=innerHeight*(portrait ? .14:.31)
+ scale=Math.min(innerWidth*(portrait ? .121:.076),innerHeight*(portrait ? .047:.088))
  object.rotation.set(-.19,.4,0)
  sync();samples=0
  for(let i=0;i<Math.min(quality.profile.passes,4);i++)light(false,quality.previewGrid)

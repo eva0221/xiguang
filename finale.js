@@ -1,11 +1,10 @@
 'use strict'
-const pitch=Math.asin(.9),commitAt=.32,guide=$('#grip')
+const pitch=1.06,commitAt=.32,guide=$('#grip')
 const touches=new Map(),moves=[],statusLine=$('[role=status]')
 let drag=null,motion=null,selected=0,changed=true
 
 let passed=false,flashAt=null,loops=[],starTips=0
 const near=6.8,far=11.2
-const paperY=()=>centerY+(distance-focalDepth)*scale*.045
 const rails=[...document.querySelectorAll('.depth')]
 let sheet,slope=0
 function focus(values){
@@ -120,12 +119,9 @@ function showGoal(){
  // Capture only the solved light, before scrambling. Never reveal the corner or rail positions.
  focus(focalPair);sync()
  for(let i=0;i<Math.min(quality.profile.passes,6);i++)light(false,quality.previewGrid)
- draw()
- const ratio=canvas.width/innerWidth
- const y=(paperY()+Math.cos(pitch)*focalDepth*scale)*ratio
- reference.width=Math.round(6.6*scale*ratio)
- reference.height=Math.round(4.6*scale*ratio)
- reference.getContext('2d').drawImage(canvas,(reference.width-canvas.width)/2,reference.height/2-y)
+ draw(0,true)
+ captureGoal(reference,distance,4.6)
+
 }
 let hintStep=0
 const clues=star?[
@@ -159,7 +155,7 @@ function grip(i,e){
  selected=drag.i=i
  drag.x=e.clientX;drag.y=e.clientY
  drag.center=false
- drag.span=Math.max(100,scale*1.62)
+ drag.span=Math.max(100,gestureScale()*1.62)
  const angle=Math.atan2(drag.tangent.y,drag.tangent.x)
  guide.dataset.turn=0
  Object.assign(guide.style,{left:e.clientX+'px',top:e.clientY+'px',width:2*commitAt*drag.span+'px',transform:'translateX(-50%) rotate('+angle+'rad)'})
@@ -185,7 +181,7 @@ canvas.onpointerdown=e=>{
   drag.rail=rails.indexOf(e.currentTarget)
   if(e.pointerType!=='touch')slide(e.clientY)
  }else if(hit===null&&touches.size===1&&!e.shiftKey&&
-    Math.abs(e.clientX-centerX)+Math.abs(e.clientY-paperY()-Math.cos(pitch)*(focalDepth*scale+slope*(e.clientX-centerX)))/.9<2.68*scale){
+    onPaper(e)){
   drag.paper=sheet
  }else if(hit===null)drag.spin=[object.rotation.x,object.rotation.y]
  if(typeof hit==='number')grip(hit,e)
@@ -199,7 +195,7 @@ canvas.onpointermove=e=>{
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(drag.paper!=null){
   if(drag.rail!=null)return slide(e.clientY)
-  shiftPaper(drag.paper,dy*(far-near)/Math.min(140,scale*1.8))
+  shiftPaper(drag.paper,dy*(far-near)/Math.min(140,gestureScale()*1.8))
   return
  }
  if(drag.center){
@@ -278,7 +274,6 @@ addEventListener('keydown',e=>{
  if(k==='q'||k==='e')settle(selected,0,k==='e'?1:-1)
 })
 function tick(t){
- if(lesson&&demonstrate(t)){return}
  if(motion){
   const m=motion,x=T.MathUtils.smoothstep(t-m.time,0,m.duration)
   const u=m.d?m.u+(m.d-m.u)*x:m.u*(1-T.MathUtils.clamp((t-m.time)/m.duration,0,1))**3
@@ -301,5 +296,5 @@ function tick(t){
   if(u===1)flashAt=null
  }
 }
-addEventListener('resize',()=>{view();changed=true})
-view();showGoal();shuffle();$('#reset').onclick=beginLesson;beginLesson();quality.resume()
+addEventListener('resize',()=>{lensView();changed=true})
+lensView();showGoal();shuffle();quality.resume()

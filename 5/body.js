@@ -51,7 +51,7 @@ function rotate(i,d,u){
  const angle=2*Math.atan2(V(o.quaternion.x,o.quaternion.y,o.quaternion.z).dot(axes[i]),o.quaternion.w)
  o.position.copy(axes[i]).multiplyScalar(.21*Math.sin(1.5*angle)**2)
 }
-let scale,centerX,centerY,glassScale,glassY
+let scale,centerX,centerY
 const frames=new Float32Array(16*12)
 function sync(){
  object.updateMatrixWorld(true)
@@ -64,22 +64,6 @@ function sync(){
   n.toArray(frames,12*i+4)
   u.toArray(frames,12*i+8)
  }
-}
-function view(){
- const w=innerWidth,h=innerHeight
- scale=Math.min(w/6.9,h/(11.5-3.7*Math.sin(.58)**5))
- centerX=w*.5;centerY=h*.5-3.2*scale
- glassScale=Math.min(scale,(h*.25-10)/3.2)
- glassY=Math.max(centerY,h*.25)
- if(w<=620){
-  glassScale=Math.min(glassScale,Math.max(1,h*.5-60)/6.2)
-  glassY=Math.max(glassY,56+glassScale*3.1)
- }
- camera.quaternion.setFromEuler(new T.Euler(-pitch,0,0,'YXZ'))
- camera.position.set(0,0,16).applyQuaternion(camera.quaternion)
- camera.left=-centerX/glassScale;camera.right=(w-centerX)/glassScale
- camera.top=glassY/glassScale;camera.bottom=(glassY-h)/glassScale
- camera.updateProjectionMatrix();camera.updateMatrixWorld()
 }
 const picker=new T.Raycaster()
 const pickShell=tiles.map(tile=>{
