@@ -33,7 +33,7 @@ function message(){
  statusLine.textContent=drag?.i!=null?'看这一角的光　·　沿 '+drag.guide+' 拧转':
  drag?.center?'滑向一条边选角':drag?.paper!=null?'上下拖动纸面，观察三色光的距离':
  drag||motion?'':passed?'合光 · 已完成':
- Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'拖空白转整块，拧角，调纸距':
+ Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'上下拖动投影，让三色光合成一个白点':
  distance>12.64?'按住角块找落单的光，拧动让三色重合':
  '拧动玻璃，向下拖投影，让三色光合成白光'
 }

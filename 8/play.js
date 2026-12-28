@@ -41,11 +41,11 @@ function message(){
  $('#undo').disabled=!moves.length
  $('#home').disabled=passed||!!motion||!!drag
  statusLine.textContent=drag?.i!=null?'看这一角的光　·　沿 '+drag.guide+' 拧转':
- drag?.center?'滑向一条边选角':drag?.paper!=null?'左右滑轨各调一侧，拖投影让整张纸升降':
+ drag?.center?'滑向一条边选角':drag?.paper!=null?'拖滑轨只动一侧，拖投影两侧一起动':
  drag||motion?'':passed?'相扣 · 已完成':
  loops.length===1?(loops[0].x<resolution/2?'左边':'右边')+'已闭合，看看另一侧的缺口':
  loops.length===2?'两侧已闭合　·　对照交点和两端的高度':
- '拖空白转动　·　按住角看光　·　滑动两侧调焦'
+ '按住一个玻璃角，看它照亮哪一段'
 }
 function orient(x,y){
  object.rotation.set(x,y,0,'XYZ')

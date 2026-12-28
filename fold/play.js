@@ -46,13 +46,20 @@ function message(){
 
    else if(beamSides[0]?.(pages[0])&&!beamSides[1](pages[1]))statusLine.textContent='左边已平　·　上下拖右侧彩影'
    else if(beamSides[1]?.(pages[1])&&!beamSides[0](pages[0]))statusLine.textContent='右边已平　·　上下拖左侧彩影'
-   else statusLine.textContent='拖上方空白转玻璃，拖彩影折纸　·　让白光水平相连'
+   else statusLine.textContent='上下拖动两侧投影，让白光连成水平线'
   }else if(drag)statusLine.textContent=''
   else if(imprint){
-   statusLine.textContent=!exposure?'转整块会清除金痕　·　拧角留光，折出 X':
-    bands&&!bands.includes(null)&&exposure.some(c=>c<.68)?'两束光分不开时，试试把纸放平些再拧角':
-    '折纸让金痕与白光交成 X　·　拧角重印'
-  }else statusLine.textContent=combined?'转玻璃、拧角、折纸，让白光各自成圆':'拖空白转玻璃，上下折纸，让彩影同形'
+   const last=paperMoves.at(-1)
+   if(!exposure)statusLine.textContent=last?.[2]==='spin'&&last[5]?
+    '拧一下角，重新把白光印在纸上':
+    '拧一下玻璃角，把白光印在纸上'
+   else if(!bands||bands.includes(null))statusLine.textContent='转动玻璃或拧角，让白光从左连到右'
+   else statusLine.textContent=exposure.some(c=>c<.68)?
+    '先把纸放平些，再拧角留下新的金线':
+    pages.every((angle,i)=>Math.abs(Math.cos(angle)-exposure[i])<.06)?
+    '上下拖动投影，把重叠的两条线分开':
+    '让白光和金线在纸的折痕上交叉成 X'
+  }else statusLine.textContent=combined?'让折痕两侧的白光各连成一个圆':'上下拖动两侧投影，让白光连成一颗心'
   return
  }
  const top=pitch===pi/2
@@ -60,7 +67,7 @@ function message(){
  drag?.center?'滑向一条边选角':
  flight?(flight.p+flight.dp>sideLimit?'镜头移向正上方　·　上下两层将重合':'镜头回到侧面'):
  top?'正上方　·　上下两层重合，拖角试转':
- moves.length?'让日光穿过上下两层弧隙':'拖空白转玻璃　·　拖玻璃角拧转'
+ moves.length?'让上下两层的弧形开口对齐':'拖空白转玻璃　·　拖玻璃角拧转'
 }
 function pose(a,p){
  yaw=a;pitch=T.MathUtils.clamp(p,imprint?.05:.53,pi/2)

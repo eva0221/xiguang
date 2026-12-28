@@ -41,12 +41,12 @@ function message(){
  $('#undo').disabled=!moves.length
  $('#home').disabled=passed||!!motion||!!drag
  statusLine.textContent=drag?.i!=null?'看这一角的光　·　沿 '+drag.guide+' 拧转':
- drag?.center?'滑向一条边选角':drag?.paper!=null?'左右滑轨各调一侧，拖投影让整张纸升降':
+ drag?.center?'滑向一条边选角':drag?.paper!=null?'拖滑轨只动一侧，拖投影两侧一起动':
  drag||motion?'':passed?(star?'星夜 · 已通关':'蝶影 · 已完成'):
  star&&starTips>=4?'看看星尖之间还有哪些缺口':
- !star&&loops.length>=4?'对照目标，看看两侧光翼的高低':
- !star&&loops.length>=2?'已有光翼闭合　·　留意另一侧的缺口':
- '拖空白转动　·　按住角看光　·　滑动两侧调焦'
+ !star&&loops.length>=4?'对照目标，看看两侧翅膀的高低':
+ !star&&loops.length>=2?'看看另一侧的翅膀哪里还没连上':
+ '按住一个玻璃角，看它照亮哪一段'
 }
 function orient(x,y){
  object.rotation.set(x,y,0,'XYZ')

@@ -42,11 +42,11 @@ function message(){
  $('footer').classList.toggle('passed',passed&&!drag&&!motion)
  $('#undo').disabled=!moves.length
  statusLine.textContent=drag?.i!=null?'看这一角的光　·　沿 '+drag.guide+' 拧转':
- drag?.center?'滑向一条边选角':drag?.paper!=null?'左右滑轨各调一侧，拖投影让整张纸升降':
+ drag?.center?'滑向一条边选角':drag?.paper!=null?'拖滑轨只动一侧，拖投影两侧一起动':
  drag||motion?'':passed?'错落 · 已完成':
- Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'拖空白转整块，拧角，调纸距':
+ Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'上下拖动两侧滑轨，让两个白点同时亮起':
  spots.length===1?(spots[0].x<resolution/2?'左边':'右边')+'已合光，试试另一侧的滑轨和角块':
- '拧角、调整两侧纸距，让两个白点同时亮起'
+ '拧动玻璃角，让两个白点同时亮起'
 }
 function orient(x,y){
  object.rotation.set(x,y,0,'XYZ')

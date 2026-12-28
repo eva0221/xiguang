@@ -34,11 +34,11 @@ function message(){
  statusLine.textContent=drag?.i!=null?'看这一角的光　·　沿 '+drag.guide+' 拧转':
  drag?.center?'滑向一条边选角':drag?.paper!=null?'上下拖动，观察两边的彩光怎样聚散':
  drag||motion?'':passed?'双辉 · 已完成':
- Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'拖空白转整块，拧角，调纸距':
+ Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'让左右两边的彩光各聚成一个白点':
  spots.length===1?(spots[0].x<resolution/2?'左边':'右边')+'已合光，看看另一边还缺哪一色':
- distance>twinDepth+.55?'试着把纸面拉近，看两边的彩光如何移动':
- Math.abs(distance-twinDepth)<.55?'按住角块追光，有的角能同时改变两边':
- '拧角、调纸距，让左右各出现一个白点'
+ distance>twinDepth+.55?'向上拖动投影，看两边的彩光怎样移动':
+ Math.abs(distance-twinDepth)<.55?'按住一个角，看它能照亮哪一边':
+ '上下拖动投影，让左右各出现一个白点'
 }
 function orient(x,y){
  object.rotation.set(x,y,0,'XYZ')
