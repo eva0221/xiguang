@@ -2,17 +2,8 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script>
-if(location.hash!=='#menu'){
- let firstVisit=true
- try{
-  firstVisit=!localStorage.getItem('xiguang:visited')&&
-   !Object.keys(localStorage).some(key=>key.startsWith('xiguang:won:'))
- }catch{}
- if(firstVisit)location.replace('first/index.html')
-}
-</script>
-<title>隙光 · 十章</title>
+
+<title>光落成形 · 十章</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#fdf7e8;background:#243b43;font-family:"Songti SC",STSong,serif}
@@ -55,7 +46,7 @@ body main a.won::after{color:#ffe0a0}
 </style><link rel="stylesheet" href="keepsake.css">
 <canvas aria-hidden="true"></canvas>
 <main>
-<h1>隙光</h1>
+<h1>光落成形</h1>
 <p>十章　·　玻璃与光的空间解谜</p>
 <a class="intro" href="first/index.html"><span>序章</span>初遇</a>
 <nav aria-label="选关">
@@ -71,12 +62,30 @@ body main a.won::after{color:#ffe0a0}
 </nav>
 <aside><a class="star" href="11/index.html">圣诞终章　·　星夜</a><a href="fold/index.html?10">番外　·　一线　↗</a></aside>
 </main>
-<script src="keepsake.js?v=first1"></script><script src="three.js"></script><script src="9/body.js"></script><script src="9/surface.js"></script><script src="studio.js"></script><script src="9/light.js?v=dusk1"></script>
+<link rel="stylesheet" href="quality.css"><script src="quality.js"></script>
 <script>
+quality.start(async()=>{
+ if(location.hash!=='#menu'){
+  let firstVisit=true
+  try{firstVisit=!localStorage.getItem('xiguang:visited')&&!Object.keys(localStorage).some(k=>k.startsWith('xiguang:won:'))}catch{}
+  if(firstVisit){location.replace('first/index.html');return}
+ }
+ for(const src of ['keepsake.js','three.js','9/body.js','9/surface.js','studio.js','9/light.js']){
+  await new Promise((resolve,reject)=>{
+   const script=document.createElement('script')
+   script.src=src;script.onload=resolve;script.onerror=reject
+   document.body.append(script)
+  })
+ }
+ distance=planeDepth
+ cover()
+ addEventListener('resize',cover)
+ document.addEventListener('visibilitychange',cover)
+})
 const pitch=Math.asin(.9),drag=null,motion=null,slope=0
-distance=planeDepth
 const paperY=()=>glassY-1.25*scale
 function cover(){
+ if(document.hidden||typeof gl==="undefined")return
  view()
  const portrait=matchMedia('(max-width:740px) and (orientation:portrait)').matches
  centerX=innerWidth*(portrait ? .5:.26)
@@ -84,8 +93,8 @@ function cover(){
  scale=glassScale=Math.min(innerWidth*(portrait ? .121:.076),innerHeight*(portrait ? .047:.088))
  object.rotation.set(-.19,.4,0)
  sync();samples=0
- for(let i=0;i<4;i++)light(false)
+ for(let i=0;i<Math.min(quality.profile.passes,4);i++)light(false,quality.previewGrid)
  draw()
 }
-cover();addEventListener('resize',cover)
+
 </script></html>

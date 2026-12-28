@@ -217,10 +217,12 @@ uniform mat3 eye,paperEye;
 uniform sampler2D photons;
 uniform bool folding;
 uniform float glint,attention;
+
 float warmth(float x){
  float d=x-(glint-.43)*9.;
  return smoothstep(0.,.21,glint)*(1.-smoothstep(.52,1.,glint))*(.45+1.35*exp(-d*d*.8));
 }
+uniform int taps;
 uniform float samples;
 out vec4 pixel;
 vec3 paper(vec3 p,bool receiver){
@@ -304,11 +306,11 @@ void main(){
  vec2 bg=(gl_FragCoord.xy-viewport.xy)/viewport.z;
  vec3 c=vec3(0);
  if(dot(xy,xy)<10.1){
-  // Fixed rotated grid, stable both during and after a gesture.
-  vec2 d=vec2(.25,.50);
+  vec2 d=taps==1?vec2(0):taps==2?vec2(.25):vec2(.25,.50);
   for(int i=0;i<4;i++){
-   c+=.25*observeRay(xy+d/glassView.z,bg+d/viewport.z);
-   d=vec2(-d.y,d.x);
+   c+=observeRay(xy+d/glassView.z,bg+d/viewport.z)/float(taps);
+   if(i+1>=taps)break;
+   d=taps==2?-d:vec2(-d.y,d.x);
   }
  }else c=background(bg);
  // Photographic shoulder, followed by a display transfer.
@@ -396,8 +398,9 @@ function probeCount(shader,rows){
  for(let i=0;i<data.length;i+=4)if(data[i])count++
  return count
 }
-function light(moving){
- const size=moving?320:640
+function light(moving,previewGrid=0){
+ quality.submit()
+ const size=previewGrid|| (moving?quality.profile.move:quality.profile.still)
  gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
  if(resolution!==size){
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,size,size,0,gl.RGBA,gl.HALF_FLOAT,null)
@@ -415,12 +418,15 @@ function light(moving){
  samples++
 }
 function draw(){
- const ratio=Math.min(2,1920/innerWidth,Math.sqrt(3100000/(innerWidth*innerHeight)))
+ quality.submit()
+ const ratio=quality.ratio
  const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
  gl.viewport(0,0,w,h)
  use(display)
+ gl.uniform1i(loc(display,'taps'),quality.profile.aa)
+
  gl.uniform1f(loc(display,'glint'),glint)
  gl.uniform3f(loc(display,'viewport'),centerX*ratio,h-centerY*ratio,scale*ratio)
  gl.uniform3f(loc(display,'glassView'),centerX*ratio,h-glassY*ratio,glassScale*ratio)

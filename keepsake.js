@@ -59,6 +59,11 @@
   if(start)play()
   else track.pause()
  }
+ if(footer)document.addEventListener('pointerdown',function firstMove(e){
+  if(!e.target.closest('body>canvas,[role=slider]'))return
+  document.removeEventListener('pointerdown',firstMove)
+  if(read('music')!=='off'&&track.paused)play()
+ })
  if(footer)document.querySelector('#preview').addEventListener('click',e=>{
   if(e.target.matches('#begin,canvas')&&read('music')!=='off'&&track.paused)play()
  })

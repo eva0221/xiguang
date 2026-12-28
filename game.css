@@ -15,9 +15,10 @@ a:hover{color:#916324}
 }
 @media(max-width:440px){
  body:has(#sun:not([hidden])) header small{display:none}
+ body header{white-space:nowrap}
  body nav button{padding-inline:5px}
 }
-@media(max-width:355px){
+@media(max-width:380px){
  header small{display:none}
  body nav button{padding-inline:4px;letter-spacing:0}
 }
@@ -46,7 +47,7 @@ a:hover{color:#916324}
 }
 @media(pointer:coarse) and (max-width:355px){
  body nav{right:3px;gap:0}
- body header{left:4px}
+ body header{left:4px;font-size:16px;letter-spacing:.04em}
  body nav button{font-size:12px;padding:0 2px}
  body footer{font-size:11px;letter-spacing:0}
 }
@@ -66,3 +67,16 @@ body #preview canvas{mask-image:radial-gradient(ellipse closest-side,#000 60%,tr
 body>canvas{mask-image:linear-gradient(to bottom,#000c,#000 13%,#000 85%,#0004)}
 body button:disabled{opacity:.55}
 body #depth,body .depth{opacity:.88}
+.watching nav,.watching [role=slider]{opacity:.22;pointer-events:none}
+.watching canvas{cursor:default}
+#hint button[hidden]{display:none}
+#cue{position:fixed;pointer-events:none;color:#ffefbb;filter:drop-shadow(0 1px 3px #143442);transform:translate(-50%,-50%)}
+#cue svg{display:block}
+#cue.down svg{transform:rotate(180deg)}
+@media(prefers-reduced-motion:no-preference){
+ #cue:not([hidden]){animation:lift 1.65s ease-in-out infinite}
+ #cue.down{animation-direction:reverse}
+ @keyframes lift{0%{margin-top:12px;opacity:.4}25%,68%{opacity:1}100%{margin-top:-16px;opacity:.4}}
+}
+body.watching [role=slider]{opacity:0}
+body.watching nav{visibility:hidden}

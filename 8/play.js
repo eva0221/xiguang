@@ -113,14 +113,13 @@ reference.onclick=$('#begin').onclick=()=>preview.close()
 function showGoal(){
  // Capture only the solved light, before scrambling. Never reveal the corner or rail positions.
  focus(goalDepths);sync()
- for(let i=0;i<6;i++)light(false)
+ for(let i=0;i<Math.min(quality.profile.passes,6);i++)light(false,quality.previewGrid)
  draw()
  const ratio=canvas.width/innerWidth
  const y=paperY()*ratio
  reference.width=Math.round(6.6*scale*ratio)
  reference.height=Math.round(4.6*scale*ratio)
  reference.getContext('2d').drawImage(canvas,(reference.width-canvas.width)/2,reference.height/2-y)
- preview.showModal()
 }
 let hintStep=0
 const clues=['只看两端的弧光，哪一段还没弯起来？','拖空白转动玻璃，试着让两端的弧向内弯。','按住一个角，看它照亮哪一段。让缺口两端接上。','分别滑动两侧，观察交点和两端能否齐平。']
@@ -268,6 +267,7 @@ addEventListener('keydown',e=>{
  if(k==='q'||k==='e')settle(selected,0,k==='e'?1:-1)
 })
 function tick(t){
+ if(lesson&&demonstrate(t)){return}
  if(motion){
   const m=motion,x=T.MathUtils.smoothstep(t-m.time,0,m.duration)
   const u=m.d?m.u+(m.d-m.u)*x:m.u*(1-T.MathUtils.clamp((t-m.time)/m.duration,0,1))**3
@@ -277,17 +277,18 @@ function tick(t){
 
  if(changed){sync();samples=0;changed=false;flashAt=null}
  const moving=motion||drag
- const update=!samples||(drag&&samples<6)||(!moving&&(samples<16||resolution===320))
+ // Preserve the original 640-grid measurement at the exact judging pass.
+ const limit=Math.max(8,quality.profile.passes)
+ const update=!samples||(!moving&&(samples<limit||resolution!==640))
  if(update){
   light(moving)
   if(!moving&&samples===8)judge(t)
  }
- if(update||flashAt!==null){
+ if(update&&(samples===1||samples===limit||samples===8)||flashAt!==null){
   const u=flashAt===null?0:Math.min(1,(t-flashAt)/1700)
   draw(Math.sin(pi*Math.sqrt(u)))
   if(u===1)flashAt=null
  }
- requestAnimationFrame(tick)
 }
 addEventListener('resize',()=>{view();changed=true})
-view();showGoal();shuffle();requestAnimationFrame(tick)
+view();showGoal();shuffle();$('#reset').onclick=beginLesson;beginLesson();quality.resume()

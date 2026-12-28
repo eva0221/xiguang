@@ -217,6 +217,7 @@ const observe=optics+`
 uniform vec3 viewport,glassView;
 uniform mat3 eye,paperEye;
 uniform sampler2D photons;
+uniform int taps;
 uniform float samples,flash;
 uniform bool isolate;
 out vec4 pixel;
@@ -303,11 +304,11 @@ void main(){
  vec2 bg=(gl_FragCoord.xy-viewport.xy)/viewport.z;
  vec3 c=vec3(0);
  if(dot(xy,xy)<10.1){
-  // Fixed rotated grid, stable both during and after a gesture.
-  vec2 d=vec2(.25,.50);
+  vec2 d=taps==1?vec2(0):taps==2?vec2(.25):vec2(.25,.50);
   for(int i=0;i<4;i++){
-   c+=.25*observeRay(xy+d/glassView.z,bg+d/viewport.z);
-   d=vec2(-d.y,d.x);
+   c+=observeRay(xy+d/glassView.z,bg+d/viewport.z)/float(taps);
+   if(i+1>=taps)break;
+   d=taps==2?-d:vec2(-d.y,d.x);
   }
  }else c=background(bg);
  // Photographic shoulder, followed by a display transfer.
@@ -392,8 +393,9 @@ function use(p){
  gl.uniform1f(loc(p,'height'),distance)
  gl.uniform1f(loc(p,'slope'),slope)
 }
-function light(moving){
- const size=moving?320:640
+function light(moving,previewGrid=0){
+ quality.submit()
+ const size=previewGrid|| (moving?quality.profile.move:640)
  gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
  if(resolution!==size){
   for(const tex of [channels,map]){
@@ -415,12 +417,14 @@ function light(moving){
  samples++
 }
 function draw(flash=0){
- const ratio=Math.min(2,1920/innerWidth,Math.sqrt(3100000/(innerWidth*innerHeight)))
+ quality.submit()
+ const ratio=quality.ratio
  const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
  gl.viewport(0,0,w,h)
  use(display)
+ gl.uniform1i(loc(display,'taps'),quality.profile.aa)
  gl.uniform3f(loc(display,'viewport'),centerX*ratio,h-paperY()*ratio,scale*ratio)
  gl.uniform3f(loc(display,'glassView'),centerX*ratio,h-glassY*ratio,glassScale*ratio)
  const eye=new T.Matrix3().setFromMatrix4(camera.matrixWorld)

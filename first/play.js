@@ -17,16 +17,16 @@ $('#music').onclick=()=>{
 music.onplay=music.onpause=()=>$('#music').setAttribute('aria-pressed',String(!music.paused))
 let advance
 function enterChapter(){
- clearTimeout(advance)
+ advance=null
  location.replace('../fold/index.html?1')
 }
 function complete(){
  solved=true
  remember('won:first','1')
- advance=setTimeout(enterChapter,2600)
+ advance=performance.now()+2600
 }
 addEventListener('pagehide',()=>{
- clearTimeout(advance)
+ advance=null
  if(music.currentTime)try{sessionStorage.setItem('xiguang:time',music.currentTime)}catch{}
  music.pause()
 })
@@ -54,7 +54,7 @@ function clearPose(){
  moves.length=0;glint=attention=0;glintStart=motion=null;solved=check=false;changed=true
 }
 function reset(){
- clearTimeout(advance)
+ advance=null
  cancel()
  if(second){
   object.rotation.set(0,0,0,'YXZ')
@@ -92,7 +92,7 @@ function settle(i,u,d,undo=false){
 }
 function undo(){
  if(motion||drag||!moves.length)return
- clearTimeout(advance)
+ advance=null
  const [i,d]=moves.pop()
  solved=false;glintStart=null;glint=0
  if(second){object.rotation.set(i,d,0);changed=check=true;message()}
@@ -193,17 +193,19 @@ addEventListener('keydown',e=>{
  if(!second&&/^[1-4]$/.test(k))selected=Number(k)-1
  if(available(selected)&&(k==='q'||k==='e'))settle(selected,0,k==='e'?1:-1)
 })
+let refineAfter=0
 function tick(t){
+ if(advance&&t>=advance){enterChapter();return}
  if(demo){
   if(demo.time===null)demo.time=t
   const time=t-demo.time,ease=T.MathUtils.smoothstep
-  attention=ease(time,400,1400)*(1-ease(time,3400,4350))
+  const value=ease(time,400,1400)*(1-ease(time,3400,4350))
+  if(value!==attention){attention=value;dirty=true}
   const u=reducedMotion.matches?Number(time>=1800):ease(time,2100,3900)
   if(u!==demo.u){
    rotate(0,1,u-demo.u)
    demo.u=u;changed=true
   }
-  dirty=true
   if(time>=(reducedMotion.matches?1900:4350)){demo=null;attention=0;message()}
  }
  if(motion){
@@ -234,9 +236,15 @@ function tick(t){
   dirty=true
  }
  const moving=motion||drag
- if(!samples||(!moving&&(samples<16||resolution===320))){light(moving);dirty=true}
+ // A short pause between swipes shouldn't start a full-resolution pass.
+ if(demo||moving)refineAfter=t+120
+ const quick=t<refineAfter
+ if(!samples||(!quick&&!moving&&(samples<quality.profile.passes||resolution!==quality.profile.still))){
+  light(quick||moving)
+  // Accumulate every photon pass. Only present a few intermediate frames.
+  if(samples===1||samples===4||samples===quality.profile.passes)dirty=true
+ }
  if(dirty){draw();dirty=false}
- requestAnimationFrame(tick)
 }
 addEventListener('resize',layout)
-layout();reset();requestAnimationFrame(tick)
+layout();reset();quality.resume()

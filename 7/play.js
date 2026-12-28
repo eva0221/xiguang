@@ -36,7 +36,7 @@ function judge(t){
  message()
 }
 function message(){
- $('#home').disabled=hintUsed||!!drag||!!motion||passed
+ $('#home').disabled=!!drag||!!motion||passed
  rails.forEach((r,i)=>r.classList.toggle('active',!!drag?.paper&&(drag.rail==null||drag.rail===i)))
  guide.hidden=drag?.i==null
  $('footer').classList.toggle('passed',passed&&!drag&&!motion)
@@ -44,9 +44,9 @@ function message(){
  statusLine.textContent=drag?.i!=null?'看这一角的光　·　沿 '+drag.guide+' 拧转':
  drag?.center?'滑向一条边选角':drag?.paper!=null?'拖滑轨只动一侧，拖投影两侧一起动':
  drag||motion?'':passed?'错落 · 已完成':
- Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'上下拖动两侧滑轨，让两个白点同时亮起':
+ Math.abs(Math.sin(object.rotation.x))>.08||Math.abs(Math.sin(object.rotation.y))>.08?'转动玻璃，找回两侧的光':
  spots.length===1?(spots[0].x<resolution/2?'左边':'右边')+'已合光，试试另一侧的滑轨和角块':
- '拧动玻璃角，让两个白点同时亮起'
+ !moves.length?'分开拖两侧滑轨，看哪边先亮起':'按住玻璃角，找还没聚拢的光'
 }
 function orient(x,y){
  object.rotation.set(x,y,0,'XYZ')
@@ -222,6 +222,7 @@ addEventListener('keydown',e=>{
  if(k==='q'||k==='e')settle(selected,0,k==='e'?1:-1)
 })
 function tick(t){
+ if(lesson&&demonstrate(t)){return}
  if(motion){
   const m=motion,x=T.MathUtils.smoothstep(t-m.time,0,m.duration)
   const u=m.d?m.u+(m.d-m.u)*x:m.u*(1-T.MathUtils.clamp((t-m.time)/m.duration,0,1))**3
@@ -231,17 +232,18 @@ function tick(t){
 
  if(changed){sync();samples=0;changed=false;flashAt=null}
  const moving=motion||drag
- const update=!samples||(drag&&samples<6)||(!moving&&(samples<16||resolution===320))
+ // Preserve the original 640-grid measurement at the exact judging pass.
+ const limit=Math.max(3,quality.profile.passes)
+ const update=!samples||(!moving&&(samples<limit||resolution!==640))
  if(update){
   light(moving)
   if(!moving&&samples===3)judge(t)
  }
- if(update||flashAt!==null){
+ if(update&&(samples===1||samples===limit||samples===3)||flashAt!==null){
   const u=flashAt===null?0:Math.min(1,(t-flashAt)/1700)
   draw(Math.sin(pi*Math.sqrt(u)))
   if(u===1)flashAt=null
  }
- requestAnimationFrame(tick)
 }
 addEventListener('resize',()=>{view();changed=true})
 view();startGame()
